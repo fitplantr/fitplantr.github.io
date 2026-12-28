@@ -533,12 +533,12 @@ function chartKcal(days) {
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kalori grafiği"><line x1="0" x2="${W}" y1="${y(target)}" y2="${y(target)}" stroke="#cbd5e1" stroke-dasharray="4 4"/><text x="${W - 2}" y="${y(target) - 4}" text-anchor="end">${fmt(target)}</text>${bars}</svg>`;
 }
-function attendanceStrip(days) {
+function attendanceStrip(days, islem = 'day') {
   const tk = todayKey();
   return `<div class="cal">${days.map(d => {
     const cls = ['d']; if (d.k === tk) cls.push('today'); if (d.k > tk) cls.push('future');
     if (d.plan.type !== 'rest') cls.push('planned'); if (d.status) cls.push(d.status);
-    return `<button class="${cls.join(' ')}" style="--dc:${colorFor(d.d)};font-size:12px" data-act="day" data-k="${d.k}"><span>${d.d.getDate()}</span><span class="tiny" style="opacity:.7;font-size:10px">${DAY_SHORT[d.d.getDay()]}</span></button>`;
+    return `<button class="${cls.join(' ')}" style="--dc:${colorFor(d.d)};font-size:12px" data-act="${islem}" data-k="${d.k}"><span>${d.d.getDate()}</span><span class="tiny" style="opacity:.7;font-size:10px">${DAY_SHORT[d.d.getDay()]}</span></button>`;
   }).join('')}</div>`;
 }
 async function shareReport() {
@@ -552,7 +552,7 @@ async function shareReport() {
 // ---------- PROGRAM ----------
 let progWeek = null;
 function renderProgram(v) {
-  const today = new Date().getDay(), cur = weekIdx(new Date()), n = S.weeks.length;
+  const cur = weekIdx(new Date()), n = S.weeks.length;
   if (progWeek == null || progWeek >= n) progWeek = cur;
   const w = progWeek, isCur = w === cur;
   v.innerHTML = `<section class="card">
@@ -564,14 +564,19 @@ function renderProgram(v) {
         <button class="btn sm" data-act="weekcopy">Bu haftayı kopyala</button>
         ${n > 1 ? '<button class="btn sm danger" data-act="weekdel">Haftayı sil</button>' : ''}</div>
     </section>` +
-    [1, 2, 3, 4, 5, 6, 0].map(i => {
+    haftaKartlari(w, true) + `<div class="note">Tüm ağırlık hareketleri 3 set × 8 tekrar. Her hareketin son setinde zorlanana kadar devam et.</div>`;
+}
+// bir haftanın yedi günü; duzenle kapalıysa yalnız okunur (yönetici üyenin programına bakarken)
+function haftaKartlari(w, duzenle) {
+  const today = new Date().getDay(), isCur = w === weekIdx(new Date());
+  return [1, 2, 3, 4, 5, 6, 0].map(i => {
       const p = planOf(w, i), c = dayColor(i, w);
-      const satir = (ad, metin) => `<li><button data-act="move" data-name="${esc(ad)}"><span class="thumb">${ANIM.thumb(ANIM.find(ad))}</span><span class="grow">${esc(metin)}</span></button></li>`;
+      const satir = (ad, metin) => { const ic = `<span class="thumb">${ANIM.thumb(ANIM.find(ad))}</span><span class="grow">${esc(metin)}</span>`; return `<li>${duzenle ? `<button data-act="move" data-name="${esc(ad)}">${ic}</button>` : `<div class="oku">${ic}</div>`}</li>`; };
       return `<section class="card pcard" style="--c:${c};--day:${c}"><div class="phead"><div class="grow"><div class="pd">${DAY_NAMES[i]}${i === today && isCur ? ' (bugün)' : ''}</div><div class="pt">${esc(p.title)}</div></div>
-          <button class="btn sm" data-act="editday" data-i="${i}" aria-label="${DAY_NAMES[i]} gününü düzenle">Düzenle</button></div>
+          ${duzenle ? `<button class="btn sm" data-act="editday" data-i="${i}" aria-label="${DAY_NAMES[i]} gününü düzenle">Düzenle</button>` : ''}</div>
         ${p.type === 'strength' ? `<ul class="plist">${p.exercises.map(e => { const d = ANIM.find(e.name); return satir(e.name, d ? d.name : e.name); }).join('')}</ul>`
-          : p.type === 'cardio' ? `<ul class="plist">${satir('Kardiyo', p.minutes + ' dakika kardiyo')}</ul>` : '<div class="prest">Bugün antrenman yok, kasların toparlansın.</div>'}</section>`;
-    }).join('') + `<div class="note">Tüm ağırlık hareketleri 3 set × 8 tekrar. Her hareketin son setinde zorlanana kadar devam et.</div>`;
+          : p.type === 'cardio' ? `<ul class="plist">${satir('Kardiyo', p.minutes + ' dakika kardiyo')}</ul>` : `<div class="prest">${duzenle ? 'Bugün antrenman yok, kasların toparlansın.' : 'Antrenman yok.'}</div>`}</section>`;
+    }).join('');
 }
 function editDay(i) {
   const w = progWeek ?? weekIdx(new Date());

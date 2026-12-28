@@ -221,6 +221,7 @@ const UYE = (() => {
     if (r.hata) { $('#view').innerHTML = `${kapak}<div class="gkart"><h2>Bağlantı açılamadı</h2><p class="muted">${mesaj(r.hata)}</p>${r.hata === 'ag' ? '<button class="btn block primary" data-act="udavet">Tekrar dene</button>' : ''}${kal}</div>`; return; }
     form(`${kapak}${kurDugmesi()}<form class="gkart" id="gform"><h2>Hoş geldin ${esc(r.ad)}</h2>
       <p class="muted" style="margin-top:0">Kendine bir şifre belirle. Sonraki girişlerinde adın, soyadın ve bu şifre yeterli.</p>
+      <p class="muted small">Salon yöneticin programını, profilini, devam ve beslenme kayıtlarını görebilir.</p>
       ${oturum ? `<p class="note">Bu telefonda şu an ${esc(oturum.uye.ad)} ${esc(oturum.uye.soyad)} hesabı açık. Devam edersen ${esc(r.ad)} ${esc(r.soyad)} hesabına geçilir.</p>` : ''}
       <input type="text" name="username" autocomplete="username" value="${esc(r.ad)} ${esc(r.soyad)}" hidden>
       ${sifreAlani('gSifre', 'Şifre (en az 6 karakter)', 'autocomplete="new-password" required minlength="6"')}
@@ -293,6 +294,7 @@ const UYE = (() => {
     <div class="row" style="gap:12px;margin-bottom:12px"><span class="bas">${esc(u.ad[0] + u.soyad[0])}</span><div class="grow"><div style="font-weight:800">${esc(u.ad)} ${esc(u.soyad)}</div>
     <div class="muted small">${u.yonetici ? 'Yönetici' : u.bitis ? `Üyelik bitişi: ${tarih(u.bitis)}` : 'Süresiz üyelik'}</div></div></div>
     <p class="muted small" id="esitDurum" role="status" style="margin:0 0 12px">${durumMetni()}</p>
+    ${u.yonetici ? '' : '<p class="muted small" style="margin:0 0 12px">Salon yöneticin programını, profilini, devam ve beslenme kayıtlarını görebilir.</p>'}
     ${u.yonetici ? '<button class="btn block primary" style="margin-bottom:10px" data-act="upanel">Yönetici paneli</button>' : ''}
     <div class="grid2"><button class="btn" data-act="usifre">Şifremi değiştir</button><button class="btn" data-act="ucikis">Çıkış yap</button></div></section>`; };
   function sifreSayfasi() {
@@ -316,7 +318,7 @@ const UYE = (() => {
   function yoneticiHatasi(h) { if (['oturum', 'pasif', 'suresi_doldu'].includes(h)) { engelle(h); return true; } return false; }
   function panel(v) {
     if (!oturum?.uye.yonetici) { go('today'); return; }
-    v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Yönetici paneli</h2><div class="muted small">Üye ekle, süresini ayarla, bildirim gönder.</div></div>
+    v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Yönetici paneli</h2><div class="muted small">Programını ve değerlerini görmek için üyeye dokun.</div></div>
       <div class="grid2" style="margin-bottom:14px"><button class="btn primary" data-act="uyeni">+ Yeni üye</button><button class="btn" data-act="ubildirim">${I.bell} Bildirim gönder</button></div><div id="uozet"></div>
       <input id="uara" placeholder="Üye ara…" aria-label="Üye ara" value="${esc(arama)}" autocomplete="off" style="margin-bottom:10px"><div id="uliste"></div>`;
     $('#uara').addEventListener('input', e => { arama = e.target.value; listeCiz(); });
@@ -333,12 +335,102 @@ const UYE = (() => {
     const uye = liste.filter(u => !u.yonetici), grup = { hepsi: uye, aktif: uye.filter(girebilir), biten: uye.filter(u => !girebilir(u)) };
     $('#uozet').innerHTML = `<div class="seg">${[['hepsi', 'Hepsi'], ['aktif', 'Aktif'], ['biten', 'Kapalı']].map(([k, t]) => `<button class="${suzgec === k ? 'on' : ''}" aria-pressed="${suzgec === k}" data-act="usuz" data-v="${k}">${t} (${grup[k].length})</button>`).join('')}</div>`;
     const q = arama.toLocaleLowerCase('tr').trim(), g = grup[suzgec].filter(u => `${u.ad} ${u.soyad}`.toLocaleLowerCase('tr').includes(q));
-    y.innerHTML = g.length ? `<div class="moves">${g.map(u => { const [t, c] = durum(u); return `<button class="uye" style="--c:${c}" data-act="uduzenle" data-id="${u.id}"><span class="bas">${esc(u.ad[0] + u.soyad[0])}</span>
+    y.innerHTML = g.length ? `<div class="moves">${g.map(u => { const [t, c] = durum(u); return `<button class="uye" style="--c:${c}" data-act="udetay" data-id="${u.id}"><span class="bas">${esc(u.ad[0] + u.soyad[0])}</span>
       <span class="grow"><b>${esc(u.ad)} ${esc(u.soyad)}</b><small>${u.bitis ? `Bitiş: ${tarih(u.bitis)}` : 'Süresiz üyelik'}</small><small>${once(u.son_giris)}${u.bildirim ? ', bildirimi açık' : ''}</small></span><span class="udurum">${t}</span></button>`; }).join('')}</div>`
       : `<p class="muted small" style="text-align:center;margin:24px 0">${uye.length ? 'Bu aramada üye bulunamadı.' : 'Henüz üye yok. Yukarıdaki düğmeyle ilk üyeni ekle.'}</p>`;
   }
+  // ---------- üyenin programı ve değerleri (yalnız okunur) ----------
+  // Kayıt üyenin telefonundan gelir, güvenilmez: yalnız beklenen alanlar, beklenen türde alınır.
+  function ayikla(d) {
+    const yazi = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', dizi = x => Array.isArray(x) ? x : [], nes = x => x && typeof x === 'object' ? x : {};
+    const gun = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, sec = (x, l) => l.includes(x) ? x : l[0], bos = x => x == null || x === '' ? null : num(x);
+    const p = nes(d.profile), c = { profile: { sex: sec(p.sex, ['m', 'f']), goal: sec(p.goal, ['maintain', 'cut', 'bulk']) }, weeks: [], log: {} }, def = defaultState().profile;
+    for (const k of ['age', 'height', 'weight', 'activity']) c.profile[k] = p[k] == null ? def[k] : num(p[k]);
+    for (const w of dizi(d.weeks).slice(0, 52)) {
+      const days = {};
+      for (let i = 0; i < 7; i++) { const g = nes(nes(nes(w).days)[i]); days[i] = { title: yazi(g.title, 80) || 'Dinlenme', type: sec(g.type, ['rest', 'strength', 'cardio']), minutes: num(g.minutes), exercises: dizi(g.exercises).slice(0, 60).map(e => ({ name: yazi(nes(e).name, 120) })) }; }
+      c.weeks.push({ days });
+    }
+    if (gun.test(d.rotStart)) c.rotStart = d.rotStart;
+    for (const [k, l] of Object.entries(nes(d.log))) if (gun.test(k) && l && typeof l === 'object') c.log[k] = { status: ['done', 'missed'].includes(l.status) ? l.status : null, cardioMin: num(l.cardioMin), burned: bos(l.burned), minutes: bos(l.minutes), food: dizi(l.food).slice(0, 200).map(f => ({ n: yazi(nes(f).n, 120), kcal: num(nes(f).kcal), p: num(nes(f).p), c: num(nes(f).c) })) };
+    return hazirla(c);
+  }
+  let bak = null; // { u, d, zaman, hazirProfil, hazirProgram, sekme, hafta, geri }
+  // uygulamanın hesapları S üzerinden çalışır: kısa süre üyenin kaydıyla hesaplatıp hemen geri al
+  const uyeyle = f => { const ben = S; S = bak.d; try { return f(); } finally { S = ben; } };
+  async function uyeDetay(id) {
+    const u = liste?.find(x => x.id === id); if (!u) return;
+    const benim = bak = { u, sekme: 'ozet', hafta: null, geri: 0 };
+    detayCiz('<p class="muted" role="status">Yükleniyor…</p>');
+    const r = await cagir('fp_uye_kayit', { p_oturum: oturum.anahtar, p_id: id });
+    if (bak !== benim || !$('#udetay')) return;
+    if (r.hata) { if (!yoneticiHatasi(r.hata)) detayCiz(`<p>${mesaj(r.hata)}</p><button class="btn block primary" data-act="udetay" data-id="${u.id}">Tekrar dene</button>`); return; }
+    if (!r.veri) { detayCiz('<p class="note">Bu üye uygulamayı henüz açmamış. İlk girişinden sonra programı ve değerleri burada görünür.</p>'); return; }
+    const h = hazirla({});
+    bak.d = ayikla(r.veri); bak.zaman = r.guncelleme;
+    bak.hazirProfil = ayni(bak.d.profile, ayikla(h).profile); bak.hazirProgram = ayni(bak.d.weeks, ayikla(h).weeks);
+    detayCiz();
+  }
+  function detayCiz(govde) {
+    const u = bak.u, [t, c] = durum(u), yer = $('#udetay') ? $('#sheet').scrollTop : 0;
+    const ic = govde || uyeyle({ ozet: detayOzet, program: detayProgram, yemek: detayYemek }[bak.sekme]);
+    openSheet(`<div class="grab"></div><div id="udetay"><div class="ubas" style="--c:${c}"><span class="bas">${esc(u.ad[0] + u.soyad[0])}</span><div class="grow"><h2>${esc(u.ad)} ${esc(u.soyad)}</h2>
+      <small>${u.bitis ? `Bitiş: ${tarih(u.bitis)}` : 'Süresiz üyelik'}, ${once(u.son_giris).toLocaleLowerCase('tr')}</small></div><span class="udurum">${t}</span></div>
+      ${govde ? '' : `<div class="seg">${[['ozet', 'Özet'], ['program', 'Program'], ['yemek', 'Beslenme']].map(([k, y]) => `<button class="${bak.sekme === k ? 'on' : ''}" aria-pressed="${bak.sekme === k}" data-act="usekme" data-v="${k}">${y}</button>`).join('')}</div>`}
+      ${ic}
+      <div class="grid2" style="margin-top:14px"><button class="btn" data-act="close">Kapat</button><button class="btn" data-act="uduzenle" data-id="${u.id}">Üyeliği düzenle</button></div></div>`);
+    $('#sheet').scrollTop = yer;
+  }
+  // dört haftalık dönem; üyeliğin başlamadığı günler sayılmaz
+  function donem() {
+    const bas = addDays(startOfWeek(new Date()), -21 - 28 * bak.geri), son = addDays(bas, 27), uyelik = bak.u.olusturma ? keyOf(new Date(bak.u.olusturma)) : '';
+    const ilkKayit = Object.keys(S.log).sort()[0] || uyelik, ilk = uyelik && ilkKayit < uyelik ? ilkKayit : uyelik;
+    return { bas, son, ilk, r: stats(ilk > keyOf(bas) ? fromKey(ilk) : bas, son), gunler: stats(bas, son).days };
+  }
+  const donemSecimi = d => `<div class="row between" style="margin:4px 0 12px"><button class="btn sm" data-act="udonem" data-n="1" ${d.ilk && d.ilk >= keyOf(d.bas) ? 'disabled' : ''} aria-label="Önceki dört hafta">‹</button><b>${fmtDate(d.bas)} – ${fmtDate(bak.geri ? d.son : new Date())}</b><button class="btn sm" data-act="udonem" data-n="-1" ${bak.geri ? '' : 'disabled'} aria-label="Sonraki dört hafta">›</button></div>`;
+  const kutu = (renk, deger, birim, etiket) => `<div class="stat" style="--c:${renk}"><div class="v">${deger}${birim ? ` <small>${birim}</small>` : ''}</div><div class="l">${etiket}</div></div>`;
+  function detayOzet() {
+    const p = S.profile, d = donem(), r = d.r;
+    const aktivite = { 1.2: 'Hareketsiz', 1.375: 'Hafif aktif', 1.55: 'Orta aktif', 1.725: 'Çok aktif', 1.9: 'Ağır iş ve spor' }[p.activity] || 'Belirtilmemiş';
+    return `<h3>Vücut değerleri</h3>${bak.hazirProfil ? '<p class="note" style="margin:0 0 10px">Üye profilini henüz doldurmamış. Aşağıdakiler uygulamanın hazır değerleri.</p>' : ''}
+      <div class="grid3" style="margin-bottom:10px">${kutu('var(--brand)', fmt1(p.weight), 'kg', 'Kilo')}${kutu('#2456f5', fmt(p.height), 'cm', 'Boy')}${kutu('#7c2fe0', fmt(p.age), '', 'Yaş')}</div>
+      <div class="ubilgi" style="margin-bottom:20px"><span>Cinsiyet</span><b>${p.sex === 'f' ? 'Kadın' : 'Erkek'}</b><span>Hedef</span><b>${{ cut: 'Yağ yakmak', maintain: 'Kilosunu korumak', bulk: 'Kas kazanmak' }[p.goal]}</b><span>Aktivite</span><b>${aktivite}</b><span>Günlük kalori hedefi</span><b>${fmt(targetKcal())} kcal</b></div>
+      <h3>Antrenmana devam</h3>${donemSecimi(d)}
+      <div class="grid2" style="margin-bottom:12px">${kutu('var(--brand)', `${r.rate}<small>%</small>`, '', `Devam oranı, ${r.done}/${r.planned} gün`)}${kutu('#7c2fe0', streak(), 'antrenman', 'Aralıksız seri')}
+        ${kutu('var(--ok)', `${r.strength} <small>ağırlık</small> ${r.cardio} <small>kardiyo</small>`, '', 'Yapılan antrenman')}${kutu('var(--bad)', r.missed, '', `Gidilmeyen${r.unmarked ? `, ${r.unmarked} işaretsiz` : ''}`)}</div>
+      ${attendanceStrip(d.gunler, 'ugun')}
+      <div class="legend"><span><i style="background:var(--ok)"></i>Gitti</span><span><i style="background:var(--bad)"></i>Gitmedi</span><span><i style="background:var(--soft);border-radius:50%;width:7px;height:7px"></i>Antrenman günü</span></div>
+      <p class="muted small" style="margin:10px 0 0">Ayrıntı için güne dokun. ${bak.zaman ? `Son kayıt: ${fmtDate(new Date(bak.zaman))} ${pad(new Date(bak.zaman).getHours())}.${pad(new Date(bak.zaman).getMinutes())}` : ''}</p>`;
+  }
+  function detayProgram() {
+    const n = S.weeks.length, cur = weekIdx(new Date()), w = bak.hafta ?? cur;
+    return `${bak.hazirProgram ? '<p class="note" style="margin:0 0 12px">Üye uygulamanın hazır programını kullanıyor, değişiklik yapmamış.</p>' : ''}
+      ${n > 1 ? `<div class="wtabs" style="margin-bottom:12px">${S.weeks.map((_, i) => `<button class="${i === w ? 'on' : ''}" aria-pressed="${i === w}" data-act="uhafta" data-w="${i}">${weekName(i)}${i === cur ? '<i>bu hafta</i>' : ''}</button>`).join('')}</div>` : ''}${haftaKartlari(w, false)}`;
+  }
+  function detayYemek() {
+    const d = donem(), g = d.r.days.filter(x => S.log[x.k]?.food?.length), ort = f => g.length ? g.reduce((a, x) => a + f(x.k), 0) / g.length : 0;
+    const bos = '<p class="muted small" style="text-align:center;margin:20px 0">Bu dönemde yemek kaydı yok.</p>';
+    return donemSecimi(d) + (g.length ? `<div class="grid2" style="margin-bottom:10px">${kutu('#2456f5', fmt(ort(intakeFor)), 'kcal', `Günlük ortalama, hedef ${fmt(targetKcal())}`)}${kutu('var(--ok)', g.length, 'gün', 'Yemek kaydı girilen')}</div>
+      <div class="grid2" style="margin-bottom:16px">${macroBox('Protein (ort.)', ort(proteinFor), proteinTarget(), '#a3216f')}${macroBox('Karbonhidrat (ort.)', ort(carbFor), carbTarget(), '#b45309')}</div>
+      <h3>Alınan ve yakılan kalori</h3>${chartKcal(d.gunler)}
+      <div class="legend" style="margin-bottom:18px"><span><i style="background:#2456f5"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div>
+      <h3>Günler</h3>${g.reverse().map(x => `<button class="ugun" data-act="ugun" data-k="${x.k}"><span class="grow"><b>${DAY_NAMES[x.d.getDay()]}, ${fmtDate(x.d)}</b><small>${S.log[x.k].food.length} kayıt, ${fmt(proteinFor(x.k))} g protein</small></span><strong>${fmt(x.intake)} kcal</strong></button>`).join('')}` : bos);
+  }
+  function detayGun(k) {
+    const html = uyeyle(() => {
+      const d = fromKey(k), p = planFor(d), l = S.log[k] || {}, y = l.food || [], gitti = l.status === 'done';
+      return `<div class="grab"></div><p class="muted small" style="margin:0">${esc(bak.u.ad)} ${esc(bak.u.soyad)}</p><h2 style="margin:0 0 2px">${DAY_NAMES[d.getDay()]}, ${fmtDate(d)}</h2><div style="color:${colorFor(d)};font-weight:700;margin-bottom:14px">${esc(p.title)}</div>
+        <div class="ubilgi" style="margin-bottom:16px"><span>Antrenman</span><b>${gitti ? 'Gitti' : l.status === 'missed' ? 'Gitmedi' : k > todayKey() ? 'Henüz gelmedi' : p.type === 'rest' ? 'Dinlenme günü' : 'İşaretlenmemiş'}</b>
+          ${gitti ? `<span>Süre</span><b>${fmt(minutesFor(k))} dakika${l.minutes || l.cardioMin ? '' : ' (plana göre)'}</b><span>Yakılan</span><b>${fmt(burnedFor(k))} kcal${l.burned == null ? ' (tahmini)' : ''}</b>` : ''}
+          <span>Alınan</span><b>${y.length ? `${fmt(intakeFor(k))} kcal` : 'Kayıt yok'}</b></div>
+        ${y.length ? `<h3>Yedikleri</h3>${y.map(f => `<div class="li"><div class="grow" style="font-weight:600;overflow-wrap:anywhere">${esc(f.n)}<div class="muted small" style="font-weight:400">${fmt1(f.p)} g protein, ${fmt1(f.c)} g karbonhidrat</div></div><b>${fmt(f.kcal)} kcal</b></div>`).join('')}` : ''}
+        <button class="btn block" style="margin-top:14px" data-act="ugeri">‹ Üyeye dön</button>`;
+    });
+    openSheet(html, () => detayCiz());
+  }
+
   const sifreUret = () => { const h = 'abcdefghjkmnpqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint32Array(8)); return [...b].map(x => h[x % h.length]).join(''); };
-  function uyeSayfasi(id) {
+  function uyeSayfasi(id, ust) {
     const u = id ? liste.find(x => x.id === id) : null; if (id && !u) return;
     const yon = u?.yonetici;
     openSheet(`<div class="grab"></div><h2>${u ? `${esc(u.ad)} ${esc(u.soyad)}` : 'Yeni üye'}</h2><form id="uform" data-id="${id || ''}" autocomplete="off">
@@ -353,7 +445,7 @@ const UYE = (() => {
       ${u ? '' : '<p class="muted small" style="margin-top:0">Ekleyince üyeye özel bir bağlantı oluşur. Üye bağlantıya dokunup şifresini kendisi belirler.</p>'}
       <p class="ghata" id="uhata" role="alert"></p>
       <div class="grid2"><button type="button" class="btn" data-act="close">Vazgeç</button><button class="btn primary" type="submit">${u ? 'Kaydet' : 'Ekle, bağlantı oluştur'}</button></div>
-      ${u && !yon ? `<button type="button" class="btn block danger" style="margin-top:18px" data-act="usil" data-id="${u.id}">Üyeyi sil</button>` : ''}</form>`);
+      ${u && !yon ? `<button type="button" class="btn block danger" style="margin-top:18px" data-act="usil" data-id="${u.id}">Üyeyi sil</button>` : ''}</form>`, ust);
     $('#uform').addEventListener('submit', async e => {
       e.preventDefault(); const d = $('#uform [type=submit]'), sifre = $('#uSifre')?.value || ''; d.disabled = true; $('#uhata').textContent = '';
       const r = await cagir('fp_uye_kaydet', { p_oturum: oturum.anahtar, p_id: id || null, p_ad: $('#uAd').value, p_soyad: $('#uSoyad').value, p_sifre: sifre || null, p_bitis: $('#uBitis')?.value || null, p_aktif: $('#uAktif')?.checked ?? true });
@@ -428,7 +520,13 @@ const UYE = (() => {
       case 'ubildirim': bildirimSayfasi(t.dataset.id); break;
       case 'ukur': kur(); break;
       case 'ubsonra': localStorage.setItem(SONRA, '1'); render(); break;
-      case 'uduzenle': uyeSayfasi(t.dataset.id); break;
+      case 'udetay': uyeDetay(t.dataset.id); break;
+      case 'uduzenle': uyeSayfasi(t.dataset.id, () => uyeDetay(t.dataset.id)); break;
+      case 'usekme': bak.sekme = t.dataset.v; detayCiz(); $('#sheet').scrollTop = 0; break;
+      case 'uhafta': bak.hafta = +t.dataset.w; detayCiz(); break;
+      case 'udonem': bak.geri = Math.max(0, bak.geri + +t.dataset.n); detayCiz(); break;
+      case 'ugun': detayGun(t.dataset.k); break;
+      case 'ugeri': detayCiz(); break;
       case 'usuz': suzgec = t.dataset.v; listeCiz(); break;
       case 'uuret': $('#uSifre').value = sifreUret(); break;
       case 'usure': {
