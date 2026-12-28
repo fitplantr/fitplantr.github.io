@@ -205,6 +205,7 @@ function renderToday(v) {
   const [hh, mm] = (S.settings.remindTime || '18:00').split(':').map(Number);
   const late = d.getHours() * 60 + d.getMinutes() >= hh * 60 + mm;
   let html = '';
+  html += UYE.bildirimDaveti();
   if (plan.type !== 'rest' && !status && late) html += `<div class="banner">Bugün ${esc(plan.title)} günü ve henüz işaretlenmedi.</div>`;
 
   const ilk = plan.type === 'rest' ? null : ANIM.find(plan.type === 'cardio' ? 'Kardiyo' : plan.exercises[0]?.name);
@@ -302,27 +303,68 @@ function openMove(name, byId) {
 
 // ---------- Bluetooth nabız ----------
 const HR = { device: null, bpm: 0, samples: [], kcal: 0, lastT: 0, avg: 0, max: 0 };
-async function connectHR() {
-  if (!navigator.bluetooth) {
-    openSheet(`<div class="grab"></div><h2>Bluetooth desteklenmiyor</h2><p class="muted">Nabız cihazına bağlanmak için uygulamayı Android telefonda <b>Chrome</b> ile aç. iPhone bu özelliği desteklemiyor.</p>
-      <p class="muted">Alternatif: antrenman bitince saatinin gösterdiği kaloriyi “Saatinin gösterdiği kalori” alanına yaz.</p><button class="btn block primary" data-act="close">Tamam</button>`);
+const nabizYardimi = (baslik, aciklama) => openSheet(`<div class="grab"></div><h2>${baslik}</h2><p class="muted">${aciklama}</p>
+    <h3>Saat listede çıkmıyorsa</h3>
+    <ol class="steps"><li>Telefonda Bluetooth’u ve konumu aç. Chrome “yakındaki cihazlar” izni isterse ver.</li>
+      <li>Saatte <b>nabız yayınını</b> aç. Ayarlarda “Nabız yayını”, “Nabız verisi yayını” ya da “Broadcast heart rate” diye geçer. Yayın kapalıyken saat nabzını başka uygulamaya göstermez.</li>
+      <li>Saat başka bir uygulamaya ya da spor aletine nabız gönderiyorsa oradan ayır.</li></ol>
+    <div class="tips"><b>Hangi cihazlar olur?</b><ul><li>Göğüs ve kol bantları doğrudan bağlanır.</li><li>Garmin, Huawei, Amazfit ve Xiaomi’nin birçok modelinde yayın ayarı vardır; menü adı modele göre değişir.</li><li>Apple Watch’ta ve çoğu Samsung Galaxy Watch’ta hazır yayın ayarı yoktur. Bunlarda saatin gösterdiği kaloriyi elle yaz.</li></ul></div>
+    <button class="btn block primary" style="margin-top:14px" data-act="hr">Yeniden ara</button>
+    <button class="btn block" style="margin-top:8px" data-act="hrtum">Çevredeki bütün cihazları göster</button>
+    <button class="btn block ghost" data-act="close" style="margin-top:4px">Kapat</button>`);
+const bluetoothYok = () => openSheet(`<div class="grab"></div><h2>Bu tarayıcı saate bağlanamıyor</h2><p class="muted">Nabız cihazına bağlanmak için uygulamayı Android telefonda <b>Chrome</b> ile aç. iPhone buna izin vermiyor.</p>
+  <p class="muted">Antrenman bitince saatinin gösterdiği kaloriyi “Saatinin gösterdiği kalori” alanına yazabilirsin.</p><button class="btn block primary" data-act="close">Tamam</button>`);
+// nabız verisini dinlemeye başlar; bağlantı koparsa aynı cihaz için yeniden çağrılır
+async function nabizDinle(device) {
+  const sunucu = await device.gatt.connect();
+  const ch = await (await sunucu.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
+  ch.addEventListener('characteristicvaluechanged', ev => {
+    if (HR.device !== device) return;
+    const dv = ev.target.value, bpm = dv.getUint8(0) & 1 ? dv.getUint16(1, true) : dv.getUint8(1);
+    const now = Date.now(), dtMin = (now - HR.lastT) / 60000; HR.lastT = now;
+    if (bpm > 0) { HR.bpm = bpm; HR.samples.push(bpm); HR.max = Math.max(HR.max, bpm); if (dtMin < 0.5) HR.kcal += keytelPerMin(bpm) * dtMin; }
+    HR.avg = HR.samples.length ? HR.samples.reduce((a, b) => a + b, 0) / HR.samples.length : 0;
+    renderHR();
+  });
+  await ch.startNotifications();
+}
+async function nabizKoptu(device) {
+  if (HR.device !== device) return;
+  renderHR(true); toast('Saat bağlantısı koptu, yeniden deneniyor…');
+  for (const sn of [2, 5, 10, 20]) {
+    await new Promise(r => setTimeout(r, sn * 1000));
+    if (HR.device !== device || device.gatt.connected) return;
+    try { await nabizDinle(device); toast('Saat yeniden bağlandı'); renderHR(); return; } catch (e) { /* sıradaki denemeye geç */ }
+  }
+  toast('Saate bağlanılamadı. “Nabız cihazı bağla” ile tekrar dene.');
+}
+// tumu: nabız duyurusu yapmayan cihazlar da listelensin (bazı saatler bunu duyurmaz ama bağlanınca verir)
+async function connectHR(tumu) {
+  if (!navigator.bluetooth) { bluetoothYok(); return; }
+  let device;
+  try {
+    device = await navigator.bluetooth.requestDevice(tumu ? { acceptAllDevices: true, optionalServices: ['heart_rate'] } : { filters: [{ services: ['heart_rate'] }] });
+  } catch (e) {
+    const kapali = navigator.bluetooth.getAvailability ? !(await navigator.bluetooth.getAvailability().catch(() => true)) : false;
+    if (kapali) nabizYardimi('Bluetooth kapalı', 'Telefonun Bluetooth’unu açıp yeniden ara.');
+    else if (e.name === 'NotFoundError') nabizYardimi('Saat seçilmedi', 'Listede saatin çıkmadıysa büyük olasılıkla nabız yayını kapalıdır.');
+    else nabizYardimi('Arama başlatılamadı', 'Chrome’un Bluetooth ya da konum izni kapalı olabilir. Telefon ayarlarından Chrome’a izin verip yeniden ara.');
     return;
   }
-  try {
-    const device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
-    const ch = await (await (await device.gatt.connect()).getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
-    await ch.startNotifications();
-    Object.assign(HR, { device, samples: [], kcal: 0, lastT: Date.now(), max: 0 });
-    ch.addEventListener('characteristicvaluechanged', ev => {
-      const dv = ev.target.value, bpm = dv.getUint8(0) & 1 ? dv.getUint16(1, true) : dv.getUint8(1);
-      const now = Date.now(), dtMin = (now - HR.lastT) / 60000; HR.lastT = now;
-      if (bpm > 0) { HR.bpm = bpm; HR.samples.push(bpm); HR.max = Math.max(HR.max, bpm); if (dtMin < 0.5) HR.kcal += keytelPerMin(bpm) * dtMin; }
-      HR.avg = HR.samples.reduce((a, b) => a + b, 0) / HR.samples.length;
-      renderHR();
-    });
-    device.addEventListener('gattserverdisconnected', () => { toast('Nabız cihazı bağlantısı koptu'); renderHR(true); });
-    toast(`${device.name || 'Cihaz'} bağlandı`); renderHR();
-  } catch (e) { if (e.name !== 'NotFoundError') toast('Bağlanılamadı: ' + e.message); }
+  const ad = esc(device.name || 'Cihaz'); closeSheet(); toast(`${device.name || 'Cihaz'} bağlanıyor…`);
+  for (let i = 0; i < 3; i++) {
+    try {
+      Object.assign(HR, { device, bpm: 0, samples: [], kcal: 0, lastT: Date.now(), max: 0, avg: 0 });
+      await nabizDinle(device);
+      if (!device.fpDinleniyor) { device.fpDinleniyor = true; device.addEventListener('gattserverdisconnected', () => nabizKoptu(device)); }
+      toast(`${device.name || 'Cihaz'} bağlandı`); renderHR(); return;
+    } catch (e) {
+      HR.device = null; try { device.gatt.disconnect(); } catch (_) {}
+      if (e.name === 'NotFoundError' || e.name === 'NotSupportedError') { nabizYardimi(`${ad} nabız paylaşmıyor`, 'Cihaza bağlanıldı ama nabız verisi vermedi. Saatinde nabız yayınını açıp yeniden dene.'); return; }
+      await new Promise(r => setTimeout(r, 800)); // ilk denemede kopma sık olur
+    }
+  }
+  nabizYardimi(`${ad} bağlanmadı`, 'Saati telefona yaklaştır, ekranını aç ve yeniden dene.');
 }
 function renderHR(off) {
   const box = $('#hrBox'); if (!box || !HR.device) return;
@@ -654,7 +696,7 @@ function openPicker(onPick, onBack) {
 // ---------- AYARLAR ----------
 function renderSettings(v) {
   const p = S.profile, st = S.settings;
-  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const izin = UYE.bildirimDurumu();
   v.innerHTML = UYE.hesapKarti() + INDIR.kart() + `<section class="card"><h2>Profil</h2>
     <div class="grid2">
       <label class="f">Cinsiyet<select data-prof="sex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Erkek</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Kadın</option></select></label>
@@ -667,10 +709,11 @@ function renderSettings(v) {
     <div class="grid3"><div class="stat" style="--c:#94a3b8"><div class="v" style="font-size:18px">${fmt(bmr())}</div><div class="l">Bazal</div></div><div class="stat" style="--c:#0e7490"><div class="v" style="font-size:18px">${fmt(tdee())}</div><div class="l">Günlük harcama</div></div><div class="stat" style="--c:var(--ok)"><div class="v" style="font-size:18px">${fmt(targetKcal())}</div><div class="l">Hedef kcal</div></div></div>
     <p class="muted tiny" style="margin:12px 0 0">Mifflin-St Jeor formülüyle hesaplanan bir tahmindir; tıbbi öneri değildir.</p>
   </section>
-  <section class="card"><h2>Hatırlatmalar</h2>
-    <label class="f">Antrenman saati<input type="time" id="remindTime" value="${esc(st.remindTime)}"></label>
-    <button class="btn block ${perm === 'default' ? 'primary' : ''}" data-act="perm" ${perm === 'unsupported' ? 'disabled' : ''}>${I.bell} ${perm === 'granted' ? 'Bildirimler açık (test et)' : perm === 'denied' ? 'Bildirimler engelli, tarayıcı ayarından aç' : perm === 'unsupported' ? 'Bu tarayıcı bildirim desteklemiyor' : 'Bildirimlere izin ver'}</button>
+  <section class="card"><h2>Bildirimler</h2>
+    <p class="muted small" style="margin-top:0">${izin === 'kur' ? 'iPhone’da bildirim almak için önce uygulamayı ana ekrana ekle: Safari’de Paylaş düğmesine, sonra “Ana Ekrana Ekle”ye dokun ve oradan aç.' : izin === 'denied' ? 'Bildirimler engellenmiş. Telefonunun ayarlarından FitPlan ya da Chrome bildirimlerine izin ver.' : izin === 'yok' ? 'Bu tarayıcı bildirim almıyor.' : 'Salondan gelen duyurular, uygulama kapalıyken de telefonuna düşer.'}</p>
+    ${izin === 'default' || izin === 'granted' ? `<button class="btn block ${izin === 'default' ? 'primary' : ''}" data-act="perm">${I.bell} ${izin === 'granted' ? 'Bildirimler açık (dene)' : 'Bildirimleri aç'}</button>` : ''}
     <hr>
+    <label class="f">Antrenman saati<input type="time" id="remindTime" value="${esc(st.remindTime)}"></label>
     <div style="font-weight:700;margin-bottom:4px">Telefon takvimine ekle (önerilen)</div>
     <p class="muted small" style="margin-top:0">Programın tekrarlayan takvim etkinliği olarak eklenir. Uygulama kapalıyken bile telefonun takvimi her antrenman günü hatırlatır.</p>
     <label class="f">Hatırlatma zamanı<select id="icsAlarm"><option value="0">Tam saatinde</option><option value="15">15 dk önce</option><option value="30" selected>30 dk önce</option><option value="60">1 saat önce</option></select></label>
@@ -678,7 +721,7 @@ function renderSettings(v) {
   </section>
   <section class="card"><h2>Akıllı saat</h2>
     <p class="muted small" style="margin-top:0">Tarayıcı uygulamaları Samsung Health, Health Connect veya Apple Sağlık verilerini okuyamaz. İki seçenek var:</p>
-    <ol class="small muted" style="padding-left:18px;margin:0"><li style="margin-bottom:6px"><b>Canlı nabız:</b> Bugün ekranında “Nabız cihazı bağla” ile Bluetooth nabız yayını yapan saatine bağlan (Android + Chrome).</li>
+    <ol class="small muted" style="padding-left:18px;margin:0"><li style="margin-bottom:6px"><b>Canlı nabız:</b> Bugün ekranında “Nabız cihazı bağla” ile saatine bağlan (Android + Chrome). Saatte “nabız yayını” ayarı açık olmalı.</li>
     <li><b>Elle giriş:</b> Antrenman sonunda saatin gösterdiği kaloriyi yaz; raporlar bu değeri kullanır.</li></ol>
   </section>
   <section class="card"><h2>Veriler</h2>
@@ -730,7 +773,7 @@ function buildICS(alarmMin) {
 let SWREG = null;
 async function notify(title, body) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'fitplan', vibrate: [200, 100, 200] };
+  const opts = { body, icon: 'icon-192.png', badge: 'badge.png', tag: 'fitplan', vibrate: [200, 100, 200] };
   try { if (SWREG) await SWREG.showNotification(title, opts); else new Notification(title, opts); } catch (e) { try { new Notification(title, opts); } catch (_) {} }
 }
 let remindTO = null;
@@ -809,6 +852,7 @@ document.addEventListener('click', async e => {
       save(); render(); toast(`${m} dakika kaydedildi`); break;
     }
     case 'hr': connectHR(); break;
+    case 'hrtum': connectHR(true); break;
     case 'hrsave': { const l = dayLog(k, true); l.burned = Math.round(HR.kcal); save(); render(); toast('Kalori kaydedildi'); break; }
     case 'day': openDay(t.dataset.k); break;
     case 'calnav': calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + +t.dataset.n, 1); render(); break;
@@ -853,8 +897,12 @@ document.addEventListener('click', async e => {
     case 'perm': {
       if (!('Notification' in window)) break;
       const r = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-      if (r === 'granted') { S.settings.notify = true; save(); notify('FitPlan bildirimleri açık', 'Antrenman günlerinde hatırlatma alacaksın.'); scheduleReminder(); }
-      render(); break;
+      if (r === 'granted') {
+        S.settings.notify = true; save(); scheduleReminder(); render(); toast('Bildirimler açılıyor…');
+        if (await UYE.bildirimAc()) notify('Bildirimler açık', 'Salondan gelen duyurular buraya düşecek.');
+        else toast('İzin verildi ama kayıt tamamlanamadı. Uygulamayı internet varken yeniden açınca denenecek.');
+      }
+      if (TAB === 'settings') render(); break;
     }
     case 'ics': download(new Blob([buildICS(+$('#icsAlarm').value)], { type: 'text/calendar' }), 'fitplan-antrenman.ics'); toast('Dosyayı açıp takvimine ekle'); break;
     case 'export': exportData(); break;

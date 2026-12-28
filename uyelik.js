@@ -17,6 +17,7 @@ const UYE = (() => {
     kendin: 'Yönetici hesabı kapatılamaz, silinemez ve süresi sınırlanamaz.', yetki: 'Bu işlem yalnızca yöneticiye açık.',
     uye_yok: 'Bu üye bulunamadı, silinmiş olabilir.', kod: 'Bu kurulum bağlantısı geçersiz ya da daha önce kullanılmış.',
     davet: 'Bu bağlantı kullanılmış ya da süresi dolmuş. Yöneticinden yeni bağlantı iste.',
+    bildirim: 'Başlık ve mesaj gerekli.', telefon_yok: 'Bildirimi açık telefon yok. Üyenin uygulamada “Bildirimleri aç” düğmesine dokunması gerekir.',
     veri: 'Kayıt sunucuya gönderilemedi.', ag: 'Sunucuya ulaşılamadı. İnternetini kontrol edip tekrar dene.',
   };
   const mesaj = h => HATA[h] || HATA.ag;
@@ -28,10 +29,11 @@ const UYE = (() => {
   let acik = false, degisim = 0, gonderiliyor = null, bekle = null, sonOkuma = 0, agVar = true;
   const veriAnahtari = () => `${ESKI}.${oturum.uye.id}`, esitAnahtari = () => `fitplan.esit.${oturum.uye.id}`;
 
-  async function cagir(ad, govde) {
-    const kes = new AbortController(), sure = setTimeout(() => kes.abort(), 15000);
+  const cagir = (ad, govde) => iste(`rest/v1/rpc/${ad}`, govde, 15000);
+  async function iste(yol, govde, enCok) {
+    const kes = new AbortController(), sure = setTimeout(() => kes.abort(), enCok);
     try {
-      const r = await fetch(`${SUNUCU}/rest/v1/rpc/${ad}`, { method: 'POST', signal: kes.signal, headers: { apikey: SUNUCU_ANAHTARI, 'Content-Type': 'application/json' }, body: JSON.stringify(govde) });
+      const r = await fetch(`${SUNUCU}/${yol}`, { method: 'POST', signal: kes.signal, headers: { apikey: SUNUCU_ANAHTARI, 'Content-Type': 'application/json' }, body: JSON.stringify(govde) });
       if (!r.ok) return { hata: 'ag' };
       return await r.json();
     } catch (e) { return { hata: 'ag' }; } finally { clearTimeout(sure); }
@@ -103,7 +105,7 @@ const UYE = (() => {
   function basligiAyarla() { $('#btnYonetici').hidden = !oturum?.uye.yonetici; }
   function basla() {
     S = hazirla(oku(veriAnahtari())); esit = oku(esitAnahtari()) || { surum: 0, kirli: true, temel: null };
-    acik = true; kilit(false); basligiAyarla(); yerelYaz(); go('today'); scheduleReminder(); gonder(); setTimeout(INDIR.basla, 3000);
+    acik = true; kilit(false); basligiAyarla(); yerelYaz(); go('today'); scheduleReminder(); gonder(); setTimeout(INDIR.basla, 3000); setTimeout(bildirimAc, 2000);
   }
   function acilis() {
     const kod = /^#kurulum=([\w-]+)$/.exec(location.hash), davet = /^#davet=(\w+)$/.exec(location.hash);
@@ -150,6 +152,22 @@ const UYE = (() => {
   const alan = (id, etiket, ek = '') => `<label class="f" for="${id}">${etiket}<input id="${id}" ${ek}></label>`;
   const sifreAlani = (id, etiket, ek) => `<div class="f2w"><label class="f" for="${id}">${etiket}<input id="${id}" type="password" maxlength="64" ${ek}></label><button type="button" class="goster" data-act="ugoster" data-id="${id}" aria-pressed="false">Göster</button></div>`;
   const kapak = '<div class="gkapak"><i><svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg></i><b>FitPlan</b><span>Programın, takibin ve 3D hareketlerin tek yerde</span></div>';
+  // ---------- uygulamayı telefona kurma ----------
+  let kuruldu = false;
+  const uygulamada = () => kuruldu || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const INDIRME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500v11.500M7 10.500l5 5 5-5M4.500 20h15"/></svg>';
+  const kurDugmesi = () => uygulamada() ? '' : `<button type="button" class="btn block kur" data-act="ukur">${INDIRME} Uygulamayı indir</button>`;
+  // Android'de Chrome doğrudan kurar; öteki tarayıcılarda nasıl yapılacağı anlatılır
+  async function kur() {
+    const k = window.fpKur;
+    if (k) { window.fpKur = null; k.prompt(); if ((await k.userChoice).outcome === 'accepted') toast('Uygulama telefonuna kuruluyor…'); return; }
+    const davetli = location.hash.startsWith('#davet=');
+    // iPhone'da ana ekrandaki uygulama Safari'den ayrı çalışır: davetli önce şifresini belirlemeli
+    const adim = iphone ? [...(davetli ? ['Bu sayfada şifreni belirle.'] : []), 'Safari’de alttaki <b>Paylaş</b> düğmesine dokun (kare içinden yukarı ok).', 'Listeden <b>Ana Ekrana Ekle</b>’yi seç, sonra <b>Ekle</b>’ye dokun.', 'Ana ekrandaki FitPlan simgesinden aç; adın, soyadın ve şifrenle giriş yap.']
+      : ['Sayfayı <b>Chrome</b> ile aç.', 'Sağ üstteki <b>üç nokta</b> menüsüne dokun.', '<b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>’yi seç.', 'Ana ekranındaki FitPlan simgesinden aç. Simge zaten varsa uygulama kuruludur.'];
+    openSheet(`<div class="grab"></div><h2>Uygulamayı telefonuna ekle</h2><ol class="steps">${adim.map(a => `<li><span>${a}</span></li>`).join('')}</ol><button class="btn block primary" style="margin-top:14px" data-act="close">Tamam</button>`);
+  }
+  addEventListener('appinstalled', () => { kuruldu = true; document.querySelectorAll('.kur').forEach(b => b.remove()); if (acik && TAB === 'today' && sayfaBos()) render(); });
   function form(html, gonderince) {
     kilit(true); $('#view').innerHTML = html;
     $('#gform').addEventListener('submit', async e => {
@@ -162,7 +180,7 @@ const UYE = (() => {
   // tarayıcının şifre kaydı tek bir kullanıcı adı ister: gizli gKul alanı "Ad Soyad" taşır, dolunca iki kutuya bölünür
   function girisEkrani(not = '') {
     const son = oku(SONAD) || {};
-    form(`${kapak}<form class="gkart" id="gform"><h2>Giriş yap</h2>
+    form(`${kapak}${kurDugmesi()}<form class="gkart" id="gform"><h2>Giriş yap</h2>
       <input class="gkul" id="gKul" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" value="${esc([son.ad, son.soyad].filter(Boolean).join(' '))}">
       <div class="grid2">${alan('gAd', 'Ad', `autocomplete="given-name" autocapitalize="words" required maxlength="40" value="${esc(son.ad || '')}"`)}${alan('gSoyad', 'Soyad', `autocomplete="family-name" autocapitalize="words" required maxlength="40" value="${esc(son.soyad || '')}"`)}</div>
       ${sifreAlani('gSifre', 'Şifre', 'autocomplete="current-password" required')}
@@ -201,7 +219,7 @@ const UYE = (() => {
     $('#view').innerHTML = `${kapak}<div class="gkart"><p class="muted" role="status">Davetin açılıyor…</p></div>`;
     const r = await cagir('fp_davet_bak', { p_kod: kod });
     if (r.hata) { $('#view').innerHTML = `${kapak}<div class="gkart"><h2>Bağlantı açılamadı</h2><p class="muted">${mesaj(r.hata)}</p>${r.hata === 'ag' ? '<button class="btn block primary" data-act="udavet">Tekrar dene</button>' : ''}${kal}</div>`; return; }
-    form(`${kapak}<form class="gkart" id="gform"><h2>Hoş geldin ${esc(r.ad)}</h2>
+    form(`${kapak}${kurDugmesi()}<form class="gkart" id="gform"><h2>Hoş geldin ${esc(r.ad)}</h2>
       <p class="muted" style="margin-top:0">Kendine bir şifre belirle. Sonraki girişlerinde adın, soyadın ve bu şifre yeterli.</p>
       ${oturum ? `<p class="note">Bu telefonda şu an ${esc(oturum.uye.ad)} ${esc(oturum.uye.soyad)} hesabı açık. Devam edersen ${esc(r.ad)} ${esc(r.soyad)} hesabına geçilir.</p>` : ''}
       <input type="text" name="username" autocomplete="username" value="${esc(r.ad)} ${esc(r.soyad)}" hidden>
@@ -226,6 +244,45 @@ const UYE = (() => {
     if (!kaldi) { localStorage.removeItem(veriAnahtari()); localStorage.removeItem(esitAnahtari()); }
     oturum = null; localStorage.removeItem(OTURUM); S = defaultState(); basligiAyarla();
     girisEkrani(); cagir('fp_cikis', { p_oturum: o.anahtar });
+    // çıkış yapan üyeye bildirim gelmesin (sunucu da telefonu oturumla birlikte siler)
+    navigator.serviceWorker?.getRegistration().then(r => r?.pushManager?.getSubscription()).then(s => s?.unsubscribe()).catch(() => {});
+  }
+
+  // ---------- bildirimler ----------
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  // granted | default | denied | kur (iPhone'da önce ana ekrana eklenmeli) | yok
+  const bildirimDurumu = () => 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator ? Notification.permission : iphone && !navigator.standalone ? 'kur' : 'yok';
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  // izin verilmişse bu telefonu sunucuya kaydeder; her açılışta tazelenir
+  async function bildirimAc() {
+    if (!acik || bildirimDurumu() !== 'granted') return false;
+    const o = oturum;
+    try {
+      const kayit = await Promise.race([navigator.serviceWorker.ready, new Promise((_, h) => setTimeout(h, 10000))]);
+      for (let i = 0; i < 2; i++) {
+        let s = await kayit.pushManager.getSubscription();
+        if (!s) {
+          const a = (await cagir('fp_bildirim_anahtar', {})).anahtar; if (!a) return false;
+          s = await Promise.race([kayit.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: a }), new Promise((_, h) => setTimeout(h, 45000))]);
+        }
+        if (o !== oturum) return false;
+        const j = s.toJSON(), r = await cagir('fp_bildirim_ac', { p_oturum: o.anahtar, p_adres: j.endpoint, p_p256dh: j.keys.p256dh, p_kimlik: j.keys.auth });
+        if (r.hata) return false;
+        const benim = s.options?.applicationServerKey;
+        if (!benim || !r.anahtar || b64(benim) === r.anahtar) return true;
+        await s.unsubscribe(); // sunucunun imzası değişmiş: yeniden kaydol
+      }
+    } catch (e) { /* sonraki açılışta yeniden denenir */ }
+    return false;
+  }
+  const SONRA = 'fitplan.bildirim-sonra';
+  function bildirimDaveti() {
+    // önce uygulamayı kurdur, sonra bildirim izni iste
+    if (window.fpKur && !uygulamada()) return `<section class="card"><h3>FitPlan’ı telefonuna ekle</h3><p class="muted small" style="margin:0 0 12px">Ana ekranından tek dokunuşla açılır, internetsiz de çalışır.</p>${kurDugmesi()}</section>`;
+    const d = bildirimDurumu(); if ((d !== 'default' && d !== 'kur') || localStorage.getItem(SONRA)) return '';
+    return `<section class="card"><h3>${d === 'kur' ? 'Uygulamayı ana ekrana ekle' : 'Salon duyurularını kaçırma'}</h3>
+      <p class="muted small" style="margin:0 0 12px">${d === 'kur' ? 'iPhone’da bildirim alabilmek için Safari’de Paylaş düğmesine, sonra “Ana Ekrana Ekle”ye dokun. Uygulamayı oradan açıp giriş yap.' : 'Bildirimleri açarsan duyurular uygulama kapalıyken de telefonuna düşer.'}</p>
+      <div class="${d === 'kur' ? '' : 'grid2'}"><button class="btn ${d === 'kur' ? 'block' : ''}" data-act="ubsonra">${d === 'kur' ? 'Tamam' : 'Şimdi değil'}</button>${d === 'kur' ? '' : '<button class="btn primary" data-act="perm">Bildirimleri aç</button>'}</div></section>`;
   }
 
   // ---------- ayarlardaki hesap kartı ----------
@@ -259,8 +316,8 @@ const UYE = (() => {
   function yoneticiHatasi(h) { if (['oturum', 'pasif', 'suresi_doldu'].includes(h)) { engelle(h); return true; } return false; }
   function panel(v) {
     if (!oturum?.uye.yonetici) { go('today'); return; }
-    v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Yönetici paneli</h2><div class="muted small">Üye ekle, süresini ayarla, şifresini yenile.</div></div>
-      <button class="btn block primary" style="margin-bottom:14px" data-act="uyeni">+ Yeni üye ekle</button><div id="uozet"></div>
+    v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Yönetici paneli</h2><div class="muted small">Üye ekle, süresini ayarla, bildirim gönder.</div></div>
+      <div class="grid2" style="margin-bottom:14px"><button class="btn primary" data-act="uyeni">+ Yeni üye</button><button class="btn" data-act="ubildirim">${I.bell} Bildirim gönder</button></div><div id="uozet"></div>
       <input id="uara" placeholder="Üye ara…" aria-label="Üye ara" value="${esc(arama)}" autocomplete="off" style="margin-bottom:10px"><div id="uliste"></div>`;
     $('#uara').addEventListener('input', e => { arama = e.target.value; listeCiz(); });
     listeCiz(); listeGetir();
@@ -277,7 +334,7 @@ const UYE = (() => {
     $('#uozet').innerHTML = `<div class="seg">${[['hepsi', 'Hepsi'], ['aktif', 'Aktif'], ['biten', 'Kapalı']].map(([k, t]) => `<button class="${suzgec === k ? 'on' : ''}" aria-pressed="${suzgec === k}" data-act="usuz" data-v="${k}">${t} (${grup[k].length})</button>`).join('')}</div>`;
     const q = arama.toLocaleLowerCase('tr').trim(), g = grup[suzgec].filter(u => `${u.ad} ${u.soyad}`.toLocaleLowerCase('tr').includes(q));
     y.innerHTML = g.length ? `<div class="moves">${g.map(u => { const [t, c] = durum(u); return `<button class="uye" style="--c:${c}" data-act="uduzenle" data-id="${u.id}"><span class="bas">${esc(u.ad[0] + u.soyad[0])}</span>
-      <span class="grow"><b>${esc(u.ad)} ${esc(u.soyad)}</b><small>${u.bitis ? `Bitiş: ${tarih(u.bitis)}` : 'Süresiz üyelik'}</small><small>${once(u.son_giris)}</small></span><span class="udurum">${t}</span></button>`; }).join('')}</div>`
+      <span class="grow"><b>${esc(u.ad)} ${esc(u.soyad)}</b><small>${u.bitis ? `Bitiş: ${tarih(u.bitis)}` : 'Süresiz üyelik'}</small><small>${once(u.son_giris)}${u.bildirim ? ', bildirimi açık' : ''}</small></span><span class="udurum">${t}</span></button>`; }).join('')}</div>`
       : `<p class="muted small" style="text-align:center;margin:24px 0">${uye.length ? 'Bu aramada üye bulunamadı.' : 'Henüz üye yok. Yukarıdaki düğmeyle ilk üyeni ekle.'}</p>`;
   }
   const sifreUret = () => { const h = 'abcdefghjkmnpqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint32Array(8)); return [...b].map(x => h[x % h.length]).join(''); };
@@ -287,7 +344,8 @@ const UYE = (() => {
     openSheet(`<div class="grab"></div><h2>${u ? `${esc(u.ad)} ${esc(u.soyad)}` : 'Yeni üye'}</h2><form id="uform" data-id="${id || ''}" autocomplete="off">
       <div class="grid2">${alan('uAd', 'Ad', `required maxlength="40" autocapitalize="words" autocomplete="off" value="${esc(u?.ad)}"`)}${alan('uSoyad', 'Soyad', `required maxlength="40" autocapitalize="words" autocomplete="off" value="${esc(u?.soyad)}"`)}</div>
       ${yon ? '<p class="note">Bu senin yönetici hesabın. Şifreni Ayarlar bölümünden değiştirebilirsin.</p>' : `
-      ${u ? `<button type="button" class="btn block wa" style="margin-bottom:16px" data-act="ubaglanti" data-id="${u.id}">${WA} Giriş bağlantısı gönder</button>` : ''}
+      ${u ? `<button type="button" class="btn block wa" style="margin-bottom:16px" data-act="ubaglanti" data-id="${u.id}">${WA} Giriş bağlantısı gönder</button>
+      ${u.bildirim ? `<button type="button" class="btn block" style="margin:-6px 0 16px" data-act="ubildirim" data-id="${u.id}">${I.bell} Bildirim gönder</button>` : ''}` : ''}
       ${alan('uBitis', 'Üyelik bitişi (boşsa süresiz)', `type="date" value="${u?.bitis || ''}"`)}
       <div class="chips" style="margin:-2px 0 14px">${[['1', '+1 ay'], ['3', '+3 ay'], ['6', '+6 ay'], ['12', '+1 yıl'], ['', 'Süresiz']].map(([v, t]) => `<button type="button" class="chip" data-act="usure" data-v="${v}">${t}</button>`).join('')}</div>
       ${u ? `<label class="anahtar"><input type="checkbox" id="uAktif" ${u.aktif ? 'checked' : ''}><span><b>Üyelik açık</b><small>Kapatırsan giremez, programı silinmez.</small></span></label>` : ''}`}
@@ -304,6 +362,37 @@ const UYE = (() => {
       listeGetir();
       if (!u) await davetGonder(r.uye, true); else if (sifre) sifreSonrasi(r.uye, sifre); else { closeSheet(); toast('Kaydedildi'); }
     });
+  }
+  // ---------- bildirim gönderme ----------
+  async function bildirimSayfasi(id) {
+    const acikOlan = (liste || []).filter(u => u.bildirim && girebilir(u));
+    openSheet(`<div class="grab"></div><h2>Bildirim gönder</h2>
+      <p class="muted small">${acikOlan.length ? `Bildirimi açık ${acikOlan.length} kişi var. Mesaj, uygulama kapalıyken de telefonuna düşer.` : 'Henüz kimse bildirimleri açmamış. Üyeler uygulamada “Bildirimleri aç” düğmesine dokununca buradan yazabilirsin.'}</p>
+      <form id="bform"><label class="f" for="bKime">Kime<select id="bKime"><option value="">Herkese (${acikOlan.length} kişi)</option>${acikOlan.map(u => `<option value="${u.id}" ${u.id === id ? 'selected' : ''}>${esc(u.ad)} ${esc(u.soyad)}</option>`).join('')}</select></label>
+      ${alan('bBaslik', 'Başlık', 'required maxlength="60" autocomplete="off" placeholder="Örneğin: Salon duyurusu"')}
+      <label class="f" for="bMetin">Mesaj<textarea id="bMetin" rows="4" required maxlength="400" placeholder="Örneğin: Yarın salon 10.00’da açılacak."></textarea></label>
+      <p class="ghata" id="bhata" role="alert"></p>
+      <div class="grid2"><button type="button" class="btn" data-act="close">Vazgeç</button><button class="btn primary" type="submit" ${acikOlan.length ? '' : 'disabled'}>Gönder</button></div></form>
+      <div id="bgecmis" style="margin-top:20px"></div>`);
+    $('#bform').addEventListener('submit', async e => {
+      e.preventDefault(); const d = $('#bform [type=submit]'), kime = $('#bKime').value;
+      if (!kime && !confirm(`Bu bildirim ${acikOlan.length} kişiye gidecek ve geri alınamaz. Gönderilsin mi?`)) return;
+      d.disabled = true; d.textContent = 'Gönderiliyor…'; $('#bhata').textContent = '';
+      const r = await iste('functions/v1/bildirim', { oturum: oturum.anahtar, uye: kime || null, baslik: $('#bBaslik').value, metin: $('#bMetin').value }, 60000);
+      if (r.hata) {
+        if (yoneticiHatasi(r.hata) || !$('#bhata')) return;
+        d.disabled = false; d.textContent = 'Gönder';
+        $('#bhata').textContent = r.hata === 'ag' ? 'Yanıt alınamadı. Yeniden göndermeden önce aşağıdaki listeden gidip gitmediğine bak.' : mesaj(r.hata); bildirimGecmisi(); return;
+      }
+      closeSheet(); toast(!r.ulasan ? 'Bildirim iletilemedi' : r.ulasan === r.telefon ? `${r.ulasan} telefona iletildi` : `${r.telefon} telefondan ${r.ulasan} tanesine iletildi`); listeGetir();
+    });
+    bildirimGecmisi();
+  }
+  async function bildirimGecmisi() {
+    const r = await cagir('fp_bildirimler', { p_oturum: oturum.anahtar }), y = $('#bgecmis');
+    if (!y || r.hata || !r.bildirimler.length) return;
+    const saat = z => { const d = new Date(z); return `${fmtDate(d)} ${pad(d.getHours())}.${pad(d.getMinutes())}`; };
+    y.innerHTML = `<h3>Son gönderilenler</h3>${r.bildirimler.map(b => `<div class="bgecmis"><b>${esc(b.baslik)}</b><p>${esc(b.metin)}</p><small>${saat(b.zaman)}, ${b.kime ? esc(b.kime) : 'herkese'}, ${b.ulasan == null ? 'sonuç bilinmiyor' : `${b.telefon} telefondan ${b.ulasan} tanesine iletildi`}</small></div>`).join('')}`;
   }
   // ---------- WhatsApp'tan gönderme ----------
   let bilgi = '';
@@ -336,6 +425,9 @@ const UYE = (() => {
       case 'usifre': sifreSayfasi(); break;
       case 'upanel': closeSheet(); go('admin'); break;
       case 'uyeni': uyeSayfasi(); break;
+      case 'ubildirim': bildirimSayfasi(t.dataset.id); break;
+      case 'ukur': kur(); break;
+      case 'ubsonra': localStorage.setItem(SONRA, '1'); render(); break;
       case 'uduzenle': uyeSayfasi(t.dataset.id); break;
       case 'usuz': suzgec = t.dataset.v; listeCiz(); break;
       case 'uuret': $('#uSifre').value = sifreUret(); break;
@@ -361,6 +453,6 @@ const UYE = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) yenile(); else if (acik && esit.kirli) { clearTimeout(bekle); gonder(); } });
   window.addEventListener('online', () => yenile(true));
   window.addEventListener('hashchange', () => { if (!acik || location.hash.startsWith('#davet=')) acilis(); });
-  return { acilis, degisti, tikla, panel, hesapKarti, acikMi: () => acik };
+  return { acilis, degisti, tikla, panel, hesapKarti, bildirimDurumu, bildirimAc, bildirimDaveti, acikMi: () => acik };
 })();
 UYE.acilis();

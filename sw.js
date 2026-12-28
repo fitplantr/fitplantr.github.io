@@ -1,8 +1,8 @@
 // FitPlan servis çalışanı: çevrimdışı çalışma + bildirime tıklayınca uygulamayı açma
-const CACHE = 'fitplan-v23';
+const CACHE = 'fitplan-v24';
 const IMG_CACHE = 'fitplan-img-v1';
 const MEDYA = 'fitplan-medya'; // hareket videoları ve resimleri (cevrimdisi.js indirir)
-const FILES = ['./', 'index.html', 'styles.css', 'library.js', 'yeni_liste.js', 'anim.js', 'app.js', 'cevrimdisi.js', 'uyelik.js', 'manifest.webmanifest', 'giris.jpg', 'icon-192.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'styles.css', 'library.js', 'yeni_liste.js', 'anim.js', 'app.js', 'cevrimdisi.js', 'uyelik.js', 'manifest.webmanifest', 'giris.jpg', 'icon-192.png', 'icon-512.png', 'badge.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -43,6 +43,11 @@ self.addEventListener('fetch', e => {
   const kopya = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined));
   e.waitUntil(ag.catch(() => {}));
   e.respondWith(Promise.race([ag.catch(() => null), new Promise(r => setTimeout(r, 2500, null))]).then(res => res || kopya()).then(res => res || ag));
+});
+// yöneticinin gönderdiği bildirim (sunucu/bildirim.ts): uygulama kapalıyken de gösterilir
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch (h) { /* boş bildirim */ }
+  e.waitUntil(self.registration.showNotification(d.baslik || 'FitPlan', { body: d.metin || 'Yeni bir duyuru var.', icon: 'icon-192.png', badge: 'badge.png', tag: `fp-${d.id || Date.now()}`, vibrate: [200, 100, 200], lang: 'tr' }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
