@@ -369,7 +369,7 @@ const UYE = (() => {
     const eski = dizi(d.gecmis).filter(g => gun.test(nes(g).son) && gun.test(g.rotStart) && dizi(g.weeks).length).slice(-12);
     if (eski.length) c.gecmis = eski.map(g => ({ son: g.son, weeks: haftalar(g.weeks), rotStart: g.rotStart }));
     if (gun.test(d.rotStart)) c.rotStart = d.rotStart;
-    for (const [k, l] of Object.entries(nes(d.log))) if (gun.test(k) && l && typeof l === 'object') c.log[k] = { status: ['done', 'missed'].includes(l.status) ? l.status : null, cardioMin: num(l.cardioMin), burned: bos(l.burned), minutes: bos(l.minutes), food: dizi(l.food).slice(0, 200).map(f => ({ n: yazi(nes(f).n, 120), kcal: num(nes(f).kcal), p: num(nes(f).p), c: num(nes(f).c) })) };
+    for (const [k, l] of Object.entries(nes(d.log))) if (gun.test(k) && l && typeof l === 'object') c.log[k] = { status: ['done', 'missed'].includes(l.status) ? l.status : null, cardioMin: num(l.cardioMin), burned: bos(l.burned), minutes: bos(l.minutes), food: dizi(l.food).slice(0, 200).map(f => ({ n: yazi(nes(f).n, 120), kcal: num(nes(f).kcal), p: num(nes(f).p), c: num(nes(f).c), o: yazi(nes(f).o, 1) })) };
     return hazirla(c);
   }
   let bak = null; // { u, d, ham (programın sunucudaki hali), acmamis, zaman, hazirProfil, hazirProgram, sekme, hafta, geri }
@@ -472,7 +472,7 @@ const UYE = (() => {
         <div class="ubilgi" style="margin-bottom:16px"><span>Antrenman</span><b>${gitti ? 'Gitti' : l.status === 'missed' ? 'Gitmedi' : k > todayKey() ? 'Henüz gelmedi' : p.type === 'rest' ? 'Dinlenme günü' : 'İşaretlenmemiş'}</b>
           ${gitti ? `<span>Süre</span><b>${fmt(minutesFor(k))} dakika${l.minutes || l.cardioMin ? '' : ' (plana göre)'}</b><span>Yakılan</span><b>${fmt(burnedFor(k))} kcal${l.burned == null ? ' (tahmini)' : ''}</b>` : ''}
           <span>Alınan</span><b>${y.length ? `${fmt(intakeFor(k))} kcal` : 'Kayıt yok'}</b></div>
-        ${y.length ? `<h3>Yedikleri</h3>${y.map(f => `<div class="li"><div class="grow" style="font-weight:600;overflow-wrap:anywhere">${esc(f.n)}<div class="muted small" style="font-weight:400">${fmt1(f.p)} g protein, ${fmt1(f.c)} g karbonhidrat</div></div><b>${fmt(f.kcal)} kcal</b></div>`).join('')}` : ''}
+        ${y.length ? `<h3>Yedikleri</h3>${y.map(f => `<div class="li"><div class="grow" style="font-weight:600;overflow-wrap:anywhere">${esc(f.n)}<div class="muted small" style="font-weight:400">${BESIN.ogunAdi(f.o) ? `${BESIN.ogunAdi(f.o)}, ` : ""}${fmt1(f.p)} g protein, ${fmt1(f.c)} g karbonhidrat</div></div><b>${fmt(f.kcal)} kcal</b></div>`).join('')}` : ''}
         <button class="btn block" style="margin-top:14px" data-act="ugeri">‹ Üyeye dön</button>`;
     });
     openSheet(html, () => detayCiz());
