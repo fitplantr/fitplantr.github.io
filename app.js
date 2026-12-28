@@ -94,21 +94,23 @@ function dayLog(k, create = false) {
 }
 // ---------- haftalık döngü ----------
 const weekName = w => `${w + 1}. Hafta`;
-function weekIdx(d) { // bu tarih döngünün kaçıncı haftasına düşüyor
-  const n = S.weeks.length; if (n < 2) return 0;
-  const diff = Math.round((startOfWeek(d) - fromKey(S.rotStart)) / (7 * 864e5));
+// program toptan değişince eskisi S.gecmis'te kalır: [{ son: 'son kullanıldığı gün', weeks, rotStart }] (programlar.js yazar)
+const programi = d => (S.gecmis || []).find(g => keyOf(d) <= g.son) || S;
+function weekIdx(d, pr = S) { // bu tarih döngünün kaçıncı haftasına düşüyor
+  const n = pr.weeks.length; if (n < 2) return 0;
+  const diff = Math.round((startOfWeek(d) - fromKey(pr.rotStart)) / (7 * 864e5));
   return ((diff % n) + n) % n;
 }
 const REST = { type: 'rest', title: 'Dinlenme', minutes: 0, exercises: [] };
-const planOf = (w, i) => S.weeks[w]?.days[i] || REST;
-const planFor = d => planOf(weekIdx(d), d.getDay());
-function dayColor(i, w = weekIdx(new Date())) {
-  const p = planOf(w, i);
+const planOf = (w, i, pr = S) => pr.weeks[w]?.days[i] || REST;
+const planFor = d => { const pr = programi(d); return planOf(weekIdx(d, pr), d.getDay(), pr); };
+function dayColor(i, w = weekIdx(new Date()), pr = S) {
+  const p = planOf(w, i, pr);
   if (p.type !== 'strength') return TYPE_COLOR[p.type];
-  const order = [1, 2, 3, 4, 5, 6, 0].filter(j => planOf(w, j).type === 'strength');
+  const order = [1, 2, 3, 4, 5, 6, 0].filter(j => planOf(w, j, pr).type === 'strength');
   return STRENGTH_COLORS[order.indexOf(i) % STRENGTH_COLORS.length];
 }
-const colorFor = d => dayColor(d.getDay(), weekIdx(d));
+const colorFor = d => { const pr = programi(d); return dayColor(d.getDay(), weekIdx(d, pr), pr); };
 function setCurrentWeek(w) { // bu haftayı w. hafta yapacak şekilde döngü başlangıcını kaydır
   S.rotStart = keyOf(addDays(startOfWeek(new Date()), -7 * w));
 }
@@ -559,6 +561,7 @@ function renderProgram(v) {
       <div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Haftalık döngü</h2><span class="muted small">${n} haftalık</span></div>
       <div class="wtabs">${S.weeks.map((_, i) => `<button class="${i === w ? 'on' : ''}" data-act="pweek" data-w="${i}">${weekName(i)}${i === cur ? '<i>bu hafta</i>' : ''}</button>`).join('')}<button data-act="weekadd" aria-label="Hafta ekle">+ Hafta</button></div>
       <p class="muted small" style="margin:10px 0">${n > 1 ? `Haftalar sırayla döner: ${S.weeks.map((_, i) => weekName(i)).join(' → ')} → tekrar başa. Bugün ${weekName(cur)} uygulanıyor.` : 'Tek haftalık program her hafta tekrar eder. Farklı bölgeler çalıştığın haftalar için “+ Hafta” ile yeni hafta ekle.'}</p>
+      <button class="btn block primary" style="margin-bottom:10px" data-act="hazir">Hazır program seç</button>
       <div class="row" style="flex-wrap:wrap;gap:8px">
         ${isCur ? '' : `<button class="btn sm primary" data-act="weekcur">${weekName(w)} bu hafta olsun</button>`}
         <button class="btn sm" data-act="weekcopy">Bu haftayı kopyala</button>
@@ -567,14 +570,15 @@ function renderProgram(v) {
     haftaKartlari(w, 'editday') + `<div class="note">Tüm ağırlık hareketleri 3 set × 8 tekrar. Her hareketin son setinde zorlanana kadar devam et.</div>`;
 }
 // bir haftanın yedi günü; islem: "Düzenle" düğmesinin işi (kendi programında editday, yönetici üyeninkine bakarken ugunduz)
-function haftaKartlari(w, islem) {
+// islem boşsa yalnız gösterilir (hazır program önizlemesi: pr, S yerine bakılacak program)
+function haftaKartlari(w, islem, pr = S) {
   const duzenle = islem === 'editday';
-  const today = new Date().getDay(), isCur = w === weekIdx(new Date());
+  const today = new Date().getDay(), isCur = islem && w === weekIdx(new Date());
   return [1, 2, 3, 4, 5, 6, 0].map(i => {
-      const p = planOf(w, i), c = dayColor(i, w);
+      const p = planOf(w, i, pr), c = dayColor(i, w, pr);
       const satir = (ad, metin) => { const ic = `<span class="thumb">${ANIM.thumb(ANIM.find(ad))}</span><span class="grow">${esc(metin)}</span>`; return `<li>${duzenle ? `<button data-act="move" data-name="${esc(ad)}">${ic}</button>` : `<div class="oku">${ic}</div>`}</li>`; };
       return `<section class="card pcard" style="--c:${c};--day:${c}"><div class="phead"><div class="grow"><div class="pd">${DAY_NAMES[i]}${i === today && isCur ? ' (bugün)' : ''}</div><div class="pt">${esc(p.title)}</div></div>
-          <button class="btn sm" data-act="${islem}" data-i="${i}" aria-label="${DAY_NAMES[i]} gününü düzenle">Düzenle</button></div>
+          ${islem ? `<button class="btn sm" data-act="${islem}" data-i="${i}" aria-label="${DAY_NAMES[i]} gününü düzenle">Düzenle</button>` : ''}</div>
         ${p.type === 'strength' ? `<ul class="plist">${p.exercises.map(e => { const d = ANIM.find(e.name); return satir(e.name, d ? d.name : e.name); }).join('')}</ul>`
           : p.type === 'cardio' ? `<ul class="plist">${satir('Kardiyo', p.minutes + ' dakika kardiyo')}</ul>` : `<div class="prest">${duzenle ? 'Bugün antrenman yok, kasların toparlansın.' : 'Antrenman yok.'}</div>`}</section>`;
     }).join('');
@@ -622,7 +626,7 @@ let libGroup = 'Tümü', libQuery = '';
 const libSel = new Set();                       // programa eklenmek üzere işaretlenen hareketler (kimlik)
 // arama: Türkçe harf ve ek farkına takılmaz, kelimelerin sırası önemsizdir ("makine göğüs fly" bulur)
 const sadeles = t => t.toLocaleLowerCase('tr').replace(/[ığüşöçâîû]/g, c => 'igusocaiu'['ığüşöçâîû'.indexOf(c)]);
-const ES = [[/\b(flys|flye|flyes)\b/g, 'fly'], [/\bmachine\b/g, 'makine'], [/\b(dumbell|dumbel|dumbbell)\b/g, 'dambil'], [/\bcable\b/g, 'kablo'], [/\bomuzlar\b/g, 'omuz'], [/\bmakina/g, 'makine'], [/\b(kelebek|butterfly)\b/g, 'pec deck']];
+const ES = [[/\b(flys|flye|flyes)\b/g, 'fly'], [/\bmachine\b/g, 'makine'], [/\b(dumbell|dumbel|dumbbell)\b/g, 'dambil'], [/\b(cable|kabble|cabble|kable|cabel)\b/g, 'kablo'], [/\bomuzlar\b/g, 'omuz'], [/\bmakina/g, 'makine'], [/\b(kelebek|butterfly)\b/g, 'pec deck']];
 const aranan = t => ES.reduce((m, [a, b]) => m.replace(a, b), sadeles(t));
 function libItems(group, q) {
   const kelime = aranan(q).split(/[^a-z0-9]+/).filter(Boolean).map(k => k.length > 5 ? k.replace(/(lari|leri|lar|ler|de|da|si|i)$/, '') : k);
@@ -921,8 +925,8 @@ document.addEventListener('click', async e => {
     }
     case 'ics': download(new Blob([buildICS(+$('#icsAlarm').value)], { type: 'text/calendar' }), 'fitplan-antrenman.ics'); toast('Dosyayı açıp takvimine ekle'); break;
     case 'export': exportData(); break;
-    case 'reset': if (confirm('Program varsayılana (tek hafta) dönsün mü? (Geçmiş kayıtlar silinmez)')) { S.weeks = [{ days: JSON.parse(JSON.stringify(DEFAULT_PROGRAM)) }]; progWeek = null; save(); render(); toast('Program sıfırlandı'); } break;
-    default: if (a) UYE.tikla(a, t);
+    case 'reset': if (confirm('Program varsayılana (tek hafta) dönsün mü? (Geçmiş kayıtlar silinmez)')) { HAZIR.gec([{ days: DEFAULT_PROGRAM }]); progWeek = null; save(); render(); toast('Program sıfırlandı'); } break;
+    default: if (a && !HAZIR.tikla(a, t)) UYE.tikla(a, t);
   }
 });
 document.addEventListener('change', e => {

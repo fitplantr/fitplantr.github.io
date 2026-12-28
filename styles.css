@@ -323,3 +323,20 @@ body.kilitli{background:none;padding-bottom:0}
 .ubas{display:flex;align-items:center;gap:12px;margin-bottom:14px}.ubas h2{margin:0;overflow-wrap:anywhere}.ubas small{display:block;color:var(--muted);font-size:13px;line-height:1.4}
 .ugun{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--text);text-align:left}.ugun b{display:block;font-size:14.5px}.ugun small{color:var(--muted);font-size:13px}.ugun strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 .gkul{position:absolute;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
+
+/* hazır programlar */
+.hliste{display:grid;gap:12px}
+.sheet .row.between>.btn{flex:none;white-space:nowrap}
+.hkart{display:block;width:100%;text-align:left;border:0;border-radius:18px;padding:15px;color:var(--text);background:color-mix(in srgb,var(--c) 9%,white);transition:transform .12s}
+.hkart:active{transform:scale(.985)}
+.hkart .hbas{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hkart b{font-size:17px;font-weight:800;letter-spacing:-.02em;line-height:1.25}
+.hkart em{flex:none;font-style:normal;font-size:12px;font-weight:750;color:#fff;background:var(--ok);border-radius:999px;padding:4px 10px}
+.hkart small{display:block;margin-top:3px;font-size:13px;font-weight:700;color:color-mix(in srgb,var(--c) 80%,black)}
+.hkart .hac{display:block;margin-top:6px;font-size:14px;color:var(--muted);line-height:1.45}
+.hserit{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:12px}
+.hserit i{font-style:normal;text-align:center;font-size:12px;font-weight:700;border-radius:9px;padding:6px 0;background:#fff;color:var(--muted)}
+.hserit .strength{background:var(--c);color:#fff}
+.hserit .cardio{background:color-mix(in srgb,var(--c) 26%,white);color:color-mix(in srgb,var(--c) 60%,black)}
+.hkal{display:flex;gap:12px;align-items:center;min-height:48px;padding:12px 14px;border-radius:14px;background:var(--bg);font-size:14.5px}
+.hkal input{width:22px;height:22px;flex:none;accent-color:var(--brand)}

@@ -41,7 +41,7 @@ const LIB_YENI = [
   ['machineRow', 'Sırt', 'Göğüs Destekli Makinede Çekiş (Row)', 'Chest Supported Machine Row', 'Orta sırt, üst sırt, kanat kasları, arka omuz',
     ['Koltuğu, göğüs pedi göğsünün ortasına gelecek şekilde ayarla.', 'Göğsünü pede yasla, tutamaçları kavra.', 'Dirseklerini geriye çek, kürek kemiklerini birbirine yaklaştır.', 'Kollarını yavaşça uzat, sırtının esnediğini hisset.'],
     ['Göğsünü pedden kaldırıp geriye yaslanma.', 'Omuzlarını kulaklarından uzak tut.'], 'makinede sırt çekiş'],
-  ['closeRow', 'Sırt', 'Dar Tutuş Oturarak Kablo Çekiş', 'Close Grip Seated Cable Row', 'Orta sırt, kanat kasları, üst sırt, pazı',
+  ['closeRow', 'Sırt', 'Dar Tutuş Cable Row (Oturarak Kablo Çekiş)', 'Close Grip Seated Cable Row', 'Orta sırt, kanat kasları, üst sırt, pazı',
     ['V tutamacı tak, ayaklarını platforma koy, dizler hafif bükük.', 'Sırt dik, göğüs önde; kollar uzanmış olsun.', 'Dirsekler gövdeye yakın, tutamacı karnına çek.', 'Kürek kemiklerini sık, sonra kontrollü uzat.'],
     ['Gövdenle geriye sallanma.', 'Sırtını kamburlaştırma.'], 'v bar row'],
   ['chinUp', 'Sırt', 'Ters Tutuş Barfiks (Chin Up)', 'Chin Up', 'Kanat kasları, pazı',

@@ -38,7 +38,7 @@ const ANIM = (() => {
   def('deadlift', { img: pic('deadlift'), name: 'Deadlift', muscles: 'Bel, kalça, arka bacak, sırt',
     steps: ['Bar ayak ortasının üstünde, ayaklar kalça genişliğinde.', 'Kalçayı geriye it, dizleri bük, barı omuz genişliğinde kavra. Sırt düz, göğüs önde.', 'Ayaklarla yeri iterek barı bacaklarına yakın kaldır.', 'Tepede dik dur, sonra kalçayı geriye iterek aynı yoldan indir.'],
     tips: ['Sırtını asla kamburlaştırma; en önemli kural bu.', 'İlk haftalarda sadece barla ya da çok hafif çalış.'] });
-  def('seatedRow', { img: pic('seatedRow'), name: 'Geniş Tutuş Oturarak Kablo Çekiş', muscles: 'Orta sırt, kanatlar, arka omuz',
+  def('seatedRow', { img: pic('seatedRow'), name: 'Geniş Tutuş Cable Row (Oturarak Kablo Çekiş)', muscles: 'Orta sırt, kanatlar, arka omuz',
     steps: ['Oturup ayaklarını platforma koy, dizler hafif bükük.', 'Tutamacı kavra; sırt dik, göğüs önde.', 'Dirsekleri geriye çekerek tutamacı karnına getir, kürek kemiklerini sık.', 'Kolları kontrollü uzat.'],
     tips: ['Gövdeyle geriye sallanarak çekme.', 'Omuzları aşağıda tut.'] });
   def('latPulldown', { img: pic('latPulldown'), name: 'Geniş Tutuş Lat Pulldown', muscles: 'Kanat kasları (lat), pazı',

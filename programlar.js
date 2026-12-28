@@ -1,0 +1,145 @@
+'use strict';
+/* Hazır programlar: hedefe göre seçilen haftalık planlar.
+   Hareketler kütüphanedeki İngilizce adlarıyla yazılır (hepsinin videosu vardır).
+   Üye kendi programı için, yönetici de panelden üye için aynı ekranı kullanır. */
+const HAZIR = (() => {
+  const A = (title, minutes, ...h) => ({ title, type: 'strength', minutes, exercises: h.map(ex) });
+  const K = (minutes, title = 'Kardiyo') => ({ title, type: 'cardio', minutes, exercises: [] });
+  const D = () => ({ title: 'Dinlenme', type: 'rest', minutes: 0, exercises: [] });
+  // [kimlik, görünen ad, renk]
+  const TURLER = [['hepsi', 'Tümü', '#17131f'], ['yeni', 'Yeni başlayan', '#2456f5'], ['ver', 'Kilo verme', '#c2410c'], ['al', 'Kilo alma', '#7c2fe0'], ['form', 'Formda kalma', '#08804f'], ['ev', 'Evde', '#0e7490']];
+
+  // gunler: Pazartesiden Pazara. hedef: profildeki kalori hedefi (cut: kilo verme, bulk: kilo alma)
+  const LISTE = [
+    { id: 'yeni-full', ad: 'Yeni Başlayan Full Body', tur: ['yeni'], seviye: 'Başlangıç', aciklama: 'Her gün bütün vücut çalışır. Hareketlerin çoğu makinede olduğu için öğrenmesi kolaydır.',
+      not: 'İlk iki hafta hafif ağırlık seç, önce hareketi doğru yapmayı öğren.',
+      gunler: [A('Full Body A', 50, '45 Degree Leg Press', 'Machine Chest Press', 'Wide Grip Lat Pulldown', 'Seated Leg Curl', 'Machine Shoulder Press', 'Crunches'), D(),
+        A('Full Body B', 50, 'Goblet Squat', 'Chest Supported Machine Row', 'Incline Machine Chest Press', 'Glute Bridge', 'Machine Lateral Raise', 'Biceps Curl: Dumbbell'), D(),
+        A('Full Body C', 50, 'Leg Extension', 'Dumbbell Romanian Deadlift', 'Machine Fly (Pec Deck)', 'Close Grip Seated Cable Row', 'Triceps Pushdown', 'Machine Crunch'), D(), D()] },
+    { id: 'iki-gun', ad: 'Haftada 2 Gün Full Body', tur: ['yeni', 'form'], seviye: 'Başlangıç', aciklama: 'Vakti az olanlar için. İki antrenmanda bütün kas grupları çalışır.',
+      not: 'İki antrenman arasında en az iki gün dinlen.',
+      gunler: [A('Full Body A', 60, '45 Degree Leg Press', 'Machine Chest Press', 'Wide Grip Lat Pulldown', 'Seated Leg Curl', 'Machine Shoulder Press', 'Biceps Curl: Dumbbell', 'Crunches'), D(), D(),
+        A('Full Body B', 60, 'Goblet Squat', 'Incline Dumbbell Press', 'Close Grip Seated Cable Row', 'Dumbbell Romanian Deadlift', 'Dumbbell Lateral Raise', 'Triceps Pushdown', 'Machine Calf Raise'), D(), D(), D()] },
+    { id: 'ver-full', ad: 'Kilo Verme: Full Body + Kardiyo', tur: ['ver', 'yeni'], hedef: 'cut', seviye: 'Başlangıç', aciklama: 'Üç gün bütün vücut ağırlık, iki gün kardiyo. Yağ yakarken kasını korursun.',
+      not: 'Kilo vermeyi asıl belirleyen beslenmedir. Günlük kalori hedefini Kalori ekranından takip et.',
+      gunler: [A('Full Body A', 50, '45 Degree Leg Press', 'Machine Chest Press', 'Wide Grip Lat Pulldown', 'Seated Leg Curl', 'Machine Shoulder Press', 'Machine Crunch'), K(35),
+        A('Full Body B', 50, 'Goblet Squat', 'Close Grip Seated Cable Row', 'Incline Dumbbell Press', 'Glute Bridge', 'Dumbbell Lateral Raise', 'Triceps Pushdown'), D(),
+        A('Full Body C', 50, 'Lunges: Dumbbell', 'Dumbbell Romanian Deadlift', 'Machine Fly (Pec Deck)', 'Chest Supported Machine Row', 'Cable Biceps Curl', 'Crunches'), K(40), D()] },
+    { id: 'ver-yogun', ad: 'Kilo Verme: 6 Gün', tur: ['ver'], hedef: 'cut', seviye: 'Orta', aciklama: 'Dört gün ağırlık (üst ve alt vücut), iki gün kardiyo. Düzenli spor yapanlar için.',
+      not: 'Yorgun hissettiğin hafta bir kardiyo gününü dinlenmeye çevir.',
+      gunler: [A('Üst Vücut A', 55, 'Bench Press: Dumbbell', 'Wide Grip Lat Pulldown', 'Machine Shoulder Press', 'Close Grip Seated Cable Row', 'Dumbbell Lateral Raise', 'Triceps Pushdown', 'Cable Biceps Curl'),
+        A('Alt Vücut A', 55, 'Hack Squat', 'Romanian Dead Lift', 'Leg Extension', 'Seated Leg Curl', 'Machine Calf Raise', 'Machine Crunch'), K(45),
+        A('Üst Vücut B', 55, 'Incline Machine Chest Press', 'Chest Supported Machine Row', 'Machine Fly (Pec Deck)', 'Pull Down: Underhand', 'Face Pull', 'Overhead Cable Triceps Extension', 'Alternating Dumbbell Biceps Curl'),
+        A('Alt Vücut B', 55, '45 Degree Leg Press', 'Barbell Hip Thrust', 'Lunges: Dumbbell', 'Lying Leg Curl Machine', 'Seated Calf Raise using Machine', 'Hanging Leg Raise'), K(45), D()] },
+    { id: 'al-full', ad: 'Kilo Alma: Full Body', tur: ['al'], hedef: 'bulk', seviye: 'Başlangıç ve orta', aciklama: 'Haftada üç gün büyük temel hareketler. Kas yapmaya yeni başlayanlar için yeterlidir.',
+      not: 'Bütün setleri rahat tamamladığında bir sonraki antrenmanda ağırlığı biraz artır.',
+      gunler: [A('Full Body A', 65, 'Barbell Squat', 'Bench Press: Barbell', 'Wide Grip Seated Cable Row', 'Seated Leg Curl', 'Dumbbell Lateral Raise', 'Biceps Curl: Barbell'), D(),
+        A('Full Body B', 65, 'Deadlift', 'Seated Dumbbell Shoulder Press', 'Wide Grip Lat Pulldown', 'Leg Extension', 'Machine Fly (Pec Deck)', 'Triceps Pushdown'), D(),
+        A('Full Body C', 65, '45 Degree Leg Press', 'Incline Dumbbell Press', 'Chest Supported Machine Row', 'Barbell Hip Thrust', 'Face Pull', 'Machine Calf Raise'), D(), D()] },
+    { id: 'al-ustalt', ad: 'Kilo Alma: Üst ve Alt Vücut', tur: ['al'], hedef: 'bulk', seviye: 'Orta', aciklama: 'Haftada dört gün. Her kas grubu iki kez çalışır, araya dinlenme günleri girer.',
+      not: 'Bütün setleri rahat tamamladığında bir sonraki antrenmanda ağırlığı biraz artır.',
+      gunler: [A('Üst Vücut A', 65, 'Bench Press: Barbell', 'Wide Grip Seated Cable Row', 'Seated Dumbbell Shoulder Press', 'Wide Grip Lat Pulldown', 'Dumbbell Lateral Raise', 'Triceps Pushdown', 'Biceps Curl: Barbell'),
+        A('Alt Vücut A', 60, 'Barbell Squat', 'Romanian Dead Lift', '45 Degree Leg Press', 'Seated Leg Curl', 'Machine Calf Raise', 'Hanging Leg Raise'), D(),
+        A('Üst Vücut B', 65, 'Incline Dumbbell Press', 'T-Bar Rows', 'Machine Fly (Pec Deck)', 'Pull Down: Underhand', 'Face Pull', 'Overhead Cable Triceps Extension', 'Biceps Curl: Dumbbell (Hammer)'),
+        A('Alt Vücut B', 60, 'Hack Squat', 'Barbell Hip Thrust', 'Leg Extension', 'Lying Leg Curl Machine', 'Seated Calf Raise using Machine', 'Machine Crunch'), D(), D()] },
+    { id: 'al-icb', ad: 'Kilo Alma: İtiş, Çekiş, Bacak', tur: ['al'], hedef: 'bulk', seviye: 'İleri', aciklama: 'Haftada altı gün. En az bir yıldır düzenli çalışanlar için yoğun bir program.',
+      not: 'Yeni başladıysan bunun yerine Full Body programlarından birini seç.',
+      gunler: [A('İtiş A: Göğüs, Omuz, Triceps', 65, 'Bench Press: Barbell', 'Machine Shoulder Press', 'Incline Dumbbell Press', 'Dumbbell Lateral Raise', 'Triceps Pushdown', 'Overhead Cable Triceps Extension'),
+        A('Çekiş A: Sırt, Biceps', 65, 'Wide Grip Lat Pulldown', 'T-Bar Rows', 'Close Grip Seated Cable Row', 'Face Pull', 'Biceps Curl: Barbell', 'Biceps Curl: Dumbbell (Hammer)'),
+        A('Bacak A', 65, 'Barbell Squat', 'Romanian Dead Lift', '45 Degree Leg Press', 'Seated Leg Curl', 'Machine Calf Raise', 'Hanging Leg Raise'),
+        A('İtiş B: Omuz, Göğüs, Triceps', 65, 'Standing Barbell Overhead Press', 'Incline Machine Chest Press', 'Machine Fly (Pec Deck)', 'Machine Lateral Raise', 'Dips (Parallel Bar)', 'Triceps Pushdown: Cable (Rope)'),
+        A('Çekiş B: Sırt, Biceps', 65, 'Pull Ups', 'Chest Supported Machine Row', 'Straight Arm Cable Pulldown', 'Reverse Pec Deck Fly', 'Preacher Curl: Barbell', 'Cable Biceps Curl'),
+        A('Bacak B', 65, 'Hack Squat', 'Barbell Hip Thrust', 'Leg Extension', 'Lying Leg Curl Machine', 'Seated Calf Raise using Machine', 'Machine Crunch'), D()] },
+    { id: 'form-full', ad: 'Formda Kal: Full Body', tur: ['form'], hedef: 'maintain', seviye: 'Orta', aciklama: 'Üç gün bütün vücut, bir gün kardiyo. Kilosunu koruyup dinç kalmak isteyenler için.',
+      not: 'Ağırlıkları son tekrarda zorlanacağın kadar seç.',
+      gunler: [A('Full Body A', 55, 'Barbell Squat', 'Bench Press: Dumbbell', 'Close Grip Seated Cable Row', 'Dumbbell Lateral Raise', 'Cable Biceps Curl', 'Machine Crunch'), D(),
+        A('Full Body B', 55, 'Dumbbell Romanian Deadlift', 'Machine Shoulder Press', 'Wide Grip Lat Pulldown', 'Leg Extension', 'Triceps Pushdown', 'Machine Calf Raise'), D(),
+        A('Full Body C', 55, 'Lunges: Dumbbell', 'Incline Dumbbell Press', 'Chest Supported Machine Row', 'Seated Leg Curl', 'Face Pull', 'Hanging Leg Raise'), K(40), D()] },
+    { id: 'kalca-bacak', ad: 'Kalça ve Bacak Ağırlıklı', tur: ['form'], seviye: 'Orta', aciklama: 'İki gün kalça ve bacak, bir gün üst vücut, bir gün bütün vücut.',
+      not: 'Hip Thrust hareketinde yukarıda bir saniye bekleyip kalçanı sık.',
+      gunler: [A('Kalça ve Arka Bacak', 60, 'Barbell Hip Thrust', 'Romanian Dead Lift', 'Bulgarian Split Squat', 'Seated Leg Curl', 'Cable Glute Kickback', 'Thigh Abductor'),
+        A('Üst Vücut', 55, 'Machine Chest Press', 'Wide Grip Lat Pulldown', 'Machine Shoulder Press', 'Close Grip Seated Cable Row', 'Dumbbell Lateral Raise', 'Triceps Pushdown', 'Cable Biceps Curl'), D(),
+        A('Kalça ve Ön Bacak', 60, '45 Degree Leg Press', 'Dumbbell Sumo Squat', 'Leg Extension', 'Glute Bridge', 'Thigh Adductor', 'Machine Calf Raise'), D(),
+        A('Full Body', 55, 'Goblet Squat', 'Dumbbell Romanian Deadlift', 'Incline Dumbbell Press', 'Chest Supported Machine Row', 'Cable Glute Kickback', 'Crunches'), D()] },
+    { id: 'bolgesel', ad: 'Bölgesel Program', tur: ['form'], hedef: 'maintain', seviye: 'Orta', aciklama: 'FitPlan’ın başlangıçtaki programı. Her gün ayrı bölge çalışır, aralarda kardiyo vardır.',
+      not: 'Kardiyo günlerinde konuşabileceğin bir tempoda kal.', gunler: [1, 2, 3, 4, 5, 6, 0].map(i => DEFAULT_PROGRAM[i]) },
+    { id: 'ev-dambil', ad: 'Evde Dambılla', tur: ['ev', 'yeni'], seviye: 'Başlangıç', aciklama: 'Bir çift dambıl yeter. Üç gün bütün vücut, iki gün tempolu yürüyüş.',
+      not: 'Dambılın hafif geliyorsa hareketi yavaşlat, inerken üçe kadar say.',
+      gunler: [A('Full Body A', 40, 'Goblet Squat', 'Knee Push Up', 'Bent Over Dumbbell Row', 'Glute Bridge', 'Dumbbell Lateral Raise', 'Crunches'), K(30, 'Tempolu Yürüyüş'),
+        A('Full Body B', 40, 'Dumbbell Romanian Deadlift', 'Lunges: Dumbbell', 'Knee Push Up', 'Biceps Curl: Dumbbell', 'Triceps Extension: Dumbbell (Standing)', 'Russian Twist'), D(),
+        A('Full Body C', 40, 'Dumbbell Sumo Squat', 'Bent Over Dumbbell Row', 'Bent Over Dumbbell Reverse Fly', 'Glute Bridge', 'Standing Dumbbell Calf Raise', 'Bent Knee Hip Raise'), K(30, 'Tempolu Yürüyüş'), D()] },
+  ];
+  const kopya = x => JSON.parse(JSON.stringify(x));
+  const haftasi = p => [{ days: Object.fromEntries(p.gunler.map((g, j) => [(j + 1) % 7, kopya(g)])) }];
+  const renk = p => TURLER.find(t => t[0] === p.tur[0])[2];
+  const ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // haftaların yalnız içeriğini karşılaştırır (alanların sırası sunucudan farklı gelebilir)
+  const oz = weeks => weeks.map(w => [0, 1, 2, 3, 4, 5, 6].map(i => { const g = w.days[i] || REST; return [g.title, g.type, g.minutes, (g.exercises || []).map(e => e.name)]; }));
+  const suanki = weeks => LISTE.find(p => ayni(oz(haftasi(p)), oz(weeks)));
+
+  /* Programı toptan değiştirir. Eskisi, son kullanıldığı günle birlikte S.gecmis'e girer; böylece
+     raporlar eski günleri o günkü programla gösterir. Bugün işaretlendiyse yeni program yarın başlar. */
+  function gec(weeks, rotStart) {
+    const son = S.log[todayKey()]?.status ? todayKey() : keyOf(addDays(new Date(), -1)), g = S.gecmis || [];
+    if (!g.some(x => x.son >= son)) S.gecmis = [...g, { son, weeks: S.weeks, rotStart: S.rotStart }].slice(-12);
+    S.weeks = kopya(weeks); S.rotStart = rotStart || keyOf(startOfWeek(new Date()));
+  }
+  const onceki = () => { const g = (S.gecmis || []).at(-1); return g && !ayni(oz(g.weeks), oz(S.weeks)) ? g : null; };
+
+  /* ---------- ekranlar ----------
+     k: { kisi, veri, uygula(f), geri } yönetici bir üye için açtıysa; yoksa üye kendi programını seçiyordur.
+     veri: üyenin kayıtları (yalnız okunur). uygula: f'yi üyenin kayıtları üzerinde çalıştırıp sunucuya yazar. */
+  let k = null, tur = 'hepsi', secili = null;
+  const veri = () => k ? k.veri() : S;
+  const ustte = f => { const ben = S; S = veri(); try { return f(); } finally { S = ben; } };
+  const gunSayisi = (p, t) => p.gunler.filter(g => g.type === t).length;
+  const ozet = p => [`${gunSayisi(p, 'strength')} gün ağırlık`, gunSayisi(p, 'cardio') ? `${gunSayisi(p, 'cardio')} gün kardiyo` : '', p.seviye].filter(Boolean).join(' · ');
+  const serit = p => `<div class="hserit" aria-hidden="true">${p.gunler.map((g, j) => `<i class="${g.type}">${DAY_SHORT[(j + 1) % 7]}</i>`).join('')}</div>`;
+
+  function ac(kim) {
+    k = kim || null; const g = veri().profile.goal;
+    tur = g === 'cut' ? 'ver' : g === 'bulk' ? 'al' : 'hepsi'; liste();
+  }
+  function liste() {
+    const su = suanki(veri().weeks), on = ustte(onceki);
+    openSheet(`<div class="grab"></div>${k ? `<p class="muted small" style="margin:0">${esc(k.kisi)}</p>` : ''}
+      <div class="row between" style="margin-bottom:12px"><h2 style="margin:0">Hazır programlar</h2><button class="btn sm" data-act="${k ? 'ugeri' : 'close'}">${k ? '‹ Geri' : 'Kapat'}</button></div>
+      <div class="chips" style="margin-bottom:14px">${TURLER.map(([id, ad, c]) => `<button class="chip ${tur === id ? 'on' : ''}" style="--c:${c}" aria-pressed="${tur === id}" data-act="htur" data-v="${id}">${ad}</button>`).join('')}</div>
+      ${on ? `<button class="btn block" style="margin-bottom:12px" data-act="honceki">Önceki programa dön</button>` : ''}
+      <div class="hliste">${LISTE.filter(p => tur === 'hepsi' || p.tur.includes(tur)).map(p => `<button class="hkart" style="--c:${renk(p)}" data-act="hsec" data-id="${p.id}">
+        <span class="hbas"><b>${esc(p.ad)}</b>${su === p ? '<em>Kullanılıyor</em>' : ''}</span><small>${ozet(p)}</small><span class="hac">${esc(p.aciklama)}</span>${serit(p)}</button>`).join('')}</div>`, k?.geri);
+  }
+  function detay(id) {
+    const p = secili = LISTE.find(x => x.id === id), v = veri(), su = suanki(v.weeks) === p, farkli = p.hedef && v.profile.goal !== p.hedef;
+    const kcal = () => ustte(() => { const eski = S.profile; S.profile = { ...eski, goal: p.hedef }; try { return targetKcal(); } finally { S.profile = eski; } });
+    openSheet(`<div class="grab"></div>${k ? `<p class="muted small" style="margin:0">${esc(k.kisi)}</p>` : ''}
+      <div class="row between" style="margin-bottom:4px"><h2 style="margin:0">${esc(p.ad)}</h2><button class="btn sm" data-act="hliste">‹ Geri</button></div>
+      <p class="muted small" style="margin:0 0 10px">${ozet(p)}</p><p style="margin:0 0 10px">${esc(p.aciklama)}</p>
+      <p class="note" style="margin:0 0 14px">${esc(p.not)}</p>
+      ${haftaKartlari(0, '', { weeks: haftasi(p) })}
+      <p class="muted small">Ağırlık hareketleri 3 set × 8 tekrar yapılır. Uyguladıktan sonra her günü değiştirebilirsin. Genel bir öneridir; sağlık sorunun, sakatlığın ya da hamileliğin varsa önce doktoruna danış.</p>
+      ${farkli ? k ? '<p class="note" style="margin:0 0 12px">Üyenin kalori hedefi bununla değişmez. Üye hedefini Ayarlar’daki profilinden seçer.</p>'
+        : `<label class="hkal"><input type="checkbox" id="hKalori" checked><span>Günlük kalori hedefimi de buna göre ayarla: <b>${fmt(kcal())} kcal</b></span></label>` : ''}
+      <div class="pickfoot"><button class="btn block primary" data-act="huygula" ${su ? 'disabled' : ''}>${su ? 'Bu program kullanılıyor' : 'Bu programı uygula'}</button></div>`, liste, k ? 2 : 1);
+  }
+  async function uygula(t, f, ad) {
+    if (!confirm(`${ad} uygulansın mı? ${k ? 'Üyenin şu anki' : 'Şu anki'} programının yerine geçer. Geçmiş kayıtlar silinmez.`)) return;
+    if (!k) { f(); progWeek = null; save(); closeSheet(); render(); toast(S.log[todayKey()]?.status ? 'Yeni programın yarın başlıyor' : 'Yeni programın hazır'); return; }
+    const kim = k; t.disabled = true;
+    const oldu = await kim.uygula(f);
+    if (!t.isConnected) return;
+    if (oldu) kim.geri(); else t.disabled = false;
+  }
+  function tikla(a, t) {
+    switch (a) {
+      case 'hazir': ac(); return true;
+      case 'htur': tur = t.dataset.v; liste(); return true;
+      case 'hsec': detay(t.dataset.id); return true;
+      case 'hliste': liste(); return true;
+      case 'huygula': { const p = secili, kal = !k && $('#hKalori')?.checked; uygula(t, () => { gec(haftasi(p)); if (kal) S.profile = { ...S.profile, goal: p.hedef }; }, `“${p.ad}”`); return true; }
+      case 'honceki': { const o = ustte(onceki); uygula(t, () => gec(o.weeks, o.rotStart), 'Önceki program'); return true; }
+    }
+    return false;
+  }
+  return { LISTE, ac, gec, tikla, haftasi, suanki };
+})();

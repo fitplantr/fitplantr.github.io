@@ -344,13 +344,16 @@ const UYE = (() => {
   function ayikla(d) {
     const yazi = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', dizi = x => Array.isArray(x) ? x : [], nes = x => x && typeof x === 'object' ? x : {};
     const gun = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, sec = (x, l) => l.includes(x) ? x : l[0], bos = x => x == null || x === '' ? null : num(x);
-    const p = nes(d.profile), c = { profile: { sex: sec(p.sex, ['m', 'f']), goal: sec(p.goal, ['maintain', 'cut', 'bulk']) }, weeks: [], log: {} }, def = defaultState().profile;
-    for (const k of ['age', 'height', 'weight', 'activity']) c.profile[k] = p[k] == null ? def[k] : num(p[k]);
-    for (const w of (Array.isArray(d.weeks) ? d.weeks : d.program ? [{ days: d.program }] : []).slice(0, 52)) {
+    const haftalar = l => l.slice(0, 52).map(w => {
       const days = {};
       for (let i = 0; i < 7; i++) { const g = nes(nes(nes(w).days)[i]); days[i] = { title: yazi(g.title, 80) || 'Dinlenme', type: sec(g.type, ['rest', 'strength', 'cardio']), minutes: num(g.minutes), exercises: dizi(g.exercises).slice(0, 60).map(e => ex(yazi(nes(e).name, 120))).filter(e => e.name) }; }
-      c.weeks.push({ days });
-    }
+      return { days };
+    });
+    const p = nes(d.profile), c = { profile: { sex: sec(p.sex, ['m', 'f']), goal: sec(p.goal, ['maintain', 'cut', 'bulk']) }, weeks: [], log: {} }, def = defaultState().profile;
+    for (const k of ['age', 'height', 'weight', 'activity']) c.profile[k] = p[k] == null ? def[k] : num(p[k]);
+    c.weeks = haftalar(Array.isArray(d.weeks) ? d.weeks : d.program ? [{ days: d.program }] : []);
+    const eski = dizi(d.gecmis).filter(g => gun.test(nes(g).son) && gun.test(g.rotStart) && dizi(g.weeks).length).slice(-12);
+    if (eski.length) c.gecmis = eski.map(g => ({ son: g.son, weeks: haftalar(g.weeks), rotStart: g.rotStart }));
     if (gun.test(d.rotStart)) c.rotStart = d.rotStart;
     for (const [k, l] of Object.entries(nes(d.log))) if (gun.test(k) && l && typeof l === 'object') c.log[k] = { status: ['done', 'missed'].includes(l.status) ? l.status : null, cardioMin: num(l.cardioMin), burned: bos(l.burned), minutes: bos(l.minutes), food: dizi(l.food).slice(0, 200).map(f => ({ n: yazi(nes(f).n, 120), kcal: num(nes(f).kcal), p: num(nes(f).p), c: num(nes(f).c) })) };
     return hazirla(c);
@@ -376,7 +379,7 @@ const UYE = (() => {
   async function programYaz(f) {
     const b = bak, yeni = { ...b.d, weeks: JSON.parse(JSON.stringify(b.d.weeks)) }, ben = S;
     S = yeni; try { f(); } finally { S = ben; }
-    const r = await cagir('fp_uye_program', { p_oturum: oturum.anahtar, p_id: b.u.id, p_haftalar: yeni.weeks, p_baslangic: yeni.rotStart, p_eski: b.ham });
+    const r = await cagir('fp_uye_program', { p_oturum: oturum.anahtar, p_id: b.u.id, p_haftalar: yeni.weeks, p_baslangic: yeni.rotStart, p_eski: b.ham, p_gecmis: yeni.gecmis || null });
     if (r.cakisma) { toast('Üye programını az önce değiştirmiş. Güncel hali açıldı.'); if (bak === b && $('#sheet').classList.contains('open')) { await uyeDetay(b.u.id); if (bak.d) { bak.sekme = 'program'; detayCiz(); } } return false; }
     if (r.hata) { if (!yoneticiHatasi(r.hata)) toast(r.hata === 'ag' ? 'Kaydedilemedi. İnternetini kontrol edip tekrar dene.' : mesaj(r.hata)); return false; }
     b.d = yeni; b.ham = yeni.weeks; b.hazirProgram = false;
@@ -387,6 +390,7 @@ const UYE = (() => {
     const w = kendiHaftasi();
     editDay(i, { kisi: `${bak.u.ad} ${bak.u.soyad}`, w, plan: uyeyle(() => planOf(w, i)), kaydet: p => programYaz(() => { S.weeks[w].days[i] = p; }), geri: () => detayCiz() });
   }
+  const hazirSec = () => HAZIR.ac({ kisi: `${bak.u.ad} ${bak.u.soyad}`, veri: () => bak.d, uygula: async f => { const oldu = await programYaz(f); if (oldu) bak.hafta = null; return oldu; }, geri: () => detayCiz() });
   async function haftaIslemi(a, t) {
     const w = kendiHaftasi(); let hafta = w;
     if (a === 'uhaftasil' && !confirm(`${weekName(w)} silinsin mi? Üyenin geçmiş kayıtları silinmez.`)) return;
@@ -434,6 +438,7 @@ const UYE = (() => {
     const n = S.weeks.length, cur = weekIdx(new Date()), w = bak.hafta ?? cur;
     return `${bak.acmamis ? '<p class="note" style="margin:0 0 12px">Üye uygulamayı henüz açmamış. Programını şimdiden hazırlayabilirsin; ilk girişinde bunu görür.</p>' : bak.hazirProgram ? '<p class="note" style="margin:0 0 12px">Üye uygulamanın hazır programını kullanıyor, değişiklik yapmamış.</p>' : ''}
       ${n > 1 ? `<div class="wtabs" style="margin-bottom:12px">${S.weeks.map((_, i) => `<button class="${i === w ? 'on' : ''}" aria-pressed="${i === w}" data-act="uhafta" data-w="${i}">${weekName(i)}${i === cur ? '<i>bu hafta</i>' : ''}</button>`).join('')}</div>` : ''}
+      <button class="btn block primary" style="margin-bottom:10px" data-act="uhazir">Hazır program seç</button>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:14px">${w === cur ? '' : `<button class="btn sm primary" data-act="uhaftasimdi">${weekName(w)} bu hafta olsun</button>`}<button class="btn sm" data-act="uhaftaek">${n > 1 ? 'Bu haftayı kopyala' : '+ Hafta ekle'}</button>${n > 1 ? '<button class="btn sm danger" data-act="uhaftasil">Haftayı sil</button>' : ''}</div>
       ${haftaKartlari(w, 'ugunduz')}`;
   }
@@ -555,6 +560,7 @@ const UYE = (() => {
       case 'usekme': bak.sekme = t.dataset.v; detayCiz(); $('#sheet').scrollTop = 0; break;
       case 'uhafta': bak.hafta = +t.dataset.w; detayCiz(); break;
       case 'udonem': bak.geri = Math.max(0, bak.geri + +t.dataset.n); detayCiz(); break;
+      case 'uhazir': hazirSec(); break;
       case 'ugunduz': gunDuzenle(+t.dataset.i); break;
       case 'uhaftaek': case 'uhaftasil': case 'uhaftasimdi': haftaIslemi(a, t); break;
       case 'ugun': detayGun(t.dataset.k); break;
