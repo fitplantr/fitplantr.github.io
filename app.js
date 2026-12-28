@@ -728,7 +728,8 @@ function renderSettings(v) {
     <p class="muted tiny" style="margin:12px 0 0">Mifflin-St Jeor formülüyle hesaplanan bir tahmindir; tıbbi öneri değildir.</p>
   </section>
   <section class="card"><h2>Bildirimler</h2>
-    <p class="muted small" style="margin-top:0">${izin === 'kur' ? 'iPhone’da bildirim almak için önce uygulamayı ana ekrana ekle: Safari’de Paylaş düğmesine, sonra “Ana Ekrana Ekle”ye dokun ve oradan aç.' : izin === 'denied' ? 'Bildirimler engellenmiş. Telefonunun ayarlarından FitPlan ya da Chrome bildirimlerine izin ver.' : izin === 'yok' ? 'Bu tarayıcı bildirim almıyor.' : 'Salondan gelen duyurular, uygulama kapalıyken de telefonuna düşer.'}</p>
+    <p class="muted small" style="margin-top:0">${izin === 'kur' ? 'iPhone’da bildirim almak için önce uygulamayı ana ekrana ekle ve oradan aç.' : izin === 'denied' ? 'Bildirimler engellenmiş. Telefonunun ayarlarından FitPlan ya da Chrome bildirimlerine izin ver.' : izin === 'yok' ? 'Bu tarayıcı bildirim almıyor.' : 'Salondan gelen duyurular, uygulama kapalıyken de telefonuna düşer.'}</p>
+    ${izin === 'kur' ? '<button class="btn block primary" data-act="ukur">Nasıl eklenir?</button>' : ''}
     ${izin === 'default' || izin === 'granted' ? `<button class="btn block ${izin === 'default' ? 'primary' : ''}" data-act="perm">${I.bell} ${izin === 'granted' ? 'Bildirimler açık (dene)' : 'Bildirimleri aç'}</button>` : ''}
     <hr>
     <label class="f">Antrenman saati<input type="time" id="remindTime" value="${esc(st.remindTime)}"></label>

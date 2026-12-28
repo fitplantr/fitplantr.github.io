@@ -161,11 +161,25 @@ const UYE = (() => {
   async function kur() {
     const k = window.fpKur;
     if (k) { window.fpKur = null; k.prompt(); if ((await k.userChoice).outcome === 'accepted') toast('Uygulama telefonuna kuruluyor…'); return; }
-    const davetli = location.hash.startsWith('#davet=');
-    // iPhone'da ana ekrandaki uygulama Safari'den ayrı çalışır: davetli önce şifresini belirlemeli
-    const adim = iphone ? [...(davetli ? ['Bu sayfada şifreni belirle.'] : []), 'Safari’de alttaki <b>Paylaş</b> düğmesine dokun (kare içinden yukarı ok).', 'Listeden <b>Ana Ekrana Ekle</b>’yi seç, sonra <b>Ekle</b>’ye dokun.', 'Ana ekrandaki FitPlan simgesinden aç; adın, soyadın ve şifrenle giriş yap.']
-      : ['Sayfayı <b>Chrome</b> ile aç.', 'Sağ üstteki <b>üç nokta</b> menüsüne dokun.', '<b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>’yi seç.', 'Ana ekranındaki FitPlan simgesinden aç. Simge zaten varsa uygulama kuruludur.'];
-    openSheet(`<div class="grab"></div><h2>Uygulamayı telefonuna ekle</h2><ol class="steps">${adim.map(a => `<li><span>${a}</span></li>`).join('')}</ol><button class="btn block primary" style="margin-top:14px" data-act="close">Tamam</button>`);
+    if (iphone) { iphoneKur(); return; }
+    const adim = ['Sayfayı <b>Chrome</b> ile aç.', 'Sağ üstteki <b>üç nokta</b> menüsüne dokun.', '<b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>’yi seç.', 'Ana ekranındaki FitPlan simgesinden aç. Simge zaten varsa uygulama kuruludur.'];
+    openSheet(`<div class="grab"></div><h2>Uygulamayı telefonuna ekle</h2>${adimlar(adim)}<button class="btn block primary" style="margin-top:14px" data-act="close">Tamam</button>`);
+  }
+  const adimlar = a => `<ol class="steps">${a.map(x => `<li><span>${x}</span></li>`).join('')}</ol>`;
+  // iPhone hiçbir tarayıcıda düğmeyle kurdurmaz; Paylaş menüsünün yeri tarayıcıya göre değişir
+  function iphoneKur() {
+    const ua = navigator.userAgent, chrome = /CriOS/.test(ua), safari = /Version\/[\d.]+.*Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA|DuckDuckGo|YaBrowser|Instagram|FBA[NV]/.test(ua);
+    const simge = d => `<svg class="psimge" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const paylas = `<b>Paylaş</b> ${simge('<path d="M8.500 9H6.500v11.500h11V9h-2M12 15V3.500M8.500 6.800 12 3.300l3.500 3.500"/>')} düğmesine dokun`;
+    const ekle = `Açılan listeyi aşağı kaydır, <b>Ana Ekrana Ekle</b> ${simge('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/>')} satırına, sonra <b>Ekle</b>’ye dokun.`;
+    const safaride = `${paylas}. Görünmüyorsa önce <b>•••</b> düğmesine dokun.`;
+    // ana ekrandaki uygulama tarayıcıdan ayrı çalışır: davetli önce şifresini belirlemeli
+    const adim = [...(chrome || safari ? [] : ['Aşağıdaki düğmeyle bağlantıyı kopyala.', '<b>Safari</b>’yi aç, adres çubuğuna yapıştırıp git.']), ...(location.hash.startsWith('#davet=') ? [chrome || safari ? 'Önce bu sayfada şifreni belirle.' : 'Açılan sayfada şifreni belirle.'] : []),
+      chrome ? `Chrome’da adres çubuğunun yanındaki ${paylas}.` : `Safari’de ${safaride}`, ekle, 'Ana ekrandaki FitPlan simgesinden aç; adın, soyadın ve şifrenle giriş yap.'];
+    const kopya = sinif => `<button class="btn block ${sinif}" style="margin-top:14px" data-act="ukurkopya">Bağlantıyı kopyala</button>`;
+    openSheet(`<div class="grab"></div><h2>FitPlan’ı iPhone’una ekle</h2><p class="muted small" style="margin:0 0 14px">iPhone, düğmeyle kurmaya izin vermiyor. Bir kez şu adımları yapman yeterli:</p>${adimlar(adim)}
+      ${chrome ? `<p class="muted small" style="margin:4px 0 0">Listede “Ana Ekrana Ekle” yoksa bağlantıyı kopyalayıp Safari’de aç ve aynısını orada yap.</p>` : ''}
+      ${safari ? '' : kopya(chrome ? '' : 'primary')}<button class="btn block ${chrome || safari ? 'primary' : ''}" style="margin-top:10px" data-act="close">Tamam</button>`);
   }
   addEventListener('appinstalled', () => { kuruldu = true; document.querySelectorAll('.kur').forEach(b => b.remove()); if (acik && TAB === 'today' && sayfaBos()) render(); });
   function form(html, gonderince) {
@@ -282,8 +296,8 @@ const UYE = (() => {
     if (window.fpKur && !uygulamada()) return `<section class="card"><h3>FitPlan’ı telefonuna ekle</h3><p class="muted small" style="margin:0 0 12px">Ana ekranından tek dokunuşla açılır, internetsiz de çalışır.</p>${kurDugmesi()}</section>`;
     const d = bildirimDurumu(); if ((d !== 'default' && d !== 'kur') || localStorage.getItem(SONRA)) return '';
     return `<section class="card"><h3>${d === 'kur' ? 'Uygulamayı ana ekrana ekle' : 'Salon duyurularını kaçırma'}</h3>
-      <p class="muted small" style="margin:0 0 12px">${d === 'kur' ? 'iPhone’da bildirim alabilmek için Safari’de Paylaş düğmesine, sonra “Ana Ekrana Ekle”ye dokun. Uygulamayı oradan açıp giriş yap.' : 'Bildirimleri açarsan duyurular uygulama kapalıyken de telefonuna düşer.'}</p>
-      <div class="${d === 'kur' ? '' : 'grid2'}"><button class="btn ${d === 'kur' ? 'block' : ''}" data-act="ubsonra">${d === 'kur' ? 'Tamam' : 'Şimdi değil'}</button>${d === 'kur' ? '' : '<button class="btn primary" data-act="perm">Bildirimleri aç</button>'}</div></section>`;
+      <p class="muted small" style="margin:0 0 12px">${d === 'kur' ? 'Tek dokunuşla açılır, internetsiz de çalışır ve salon duyuruları telefonuna düşer.' : 'Bildirimleri açarsan duyurular uygulama kapalıyken de telefonuna düşer.'}</p>
+      <div class="grid2"><button class="btn" data-act="ubsonra">Şimdi değil</button>${d === 'kur' ? '<button class="btn primary" data-act="ukur">Nasıl eklenir?</button>' : '<button class="btn primary" data-act="perm">Bildirimleri aç</button>'}</div></section>`;
   }
 
   // ---------- ayarlardaki hesap kartı ----------
@@ -554,6 +568,7 @@ const UYE = (() => {
       case 'uyeni': uyeSayfasi(); break;
       case 'ubildirim': bildirimSayfasi(t.dataset.id); break;
       case 'ukur': kur(); break;
+      case 'ukurkopya': try { await navigator.clipboard.writeText(location.href); toast('Bağlantı kopyalandı. Safari’de aç.'); } catch (e) { t.outerHTML = `<label class="f" style="margin-top:14px">Bağlantıya basılı tutup kopyala<input readonly value="${esc(location.href)}"></label>`; } break;
       case 'ubsonra': localStorage.setItem(SONRA, '1'); render(); break;
       case 'udetay': uyeDetay(t.dataset.id); break;
       case 'uduzenle': uyeSayfasi(t.dataset.id, () => uyeDetay(t.dataset.id)); break;

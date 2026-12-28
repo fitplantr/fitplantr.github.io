@@ -340,3 +340,4 @@ body.kilitli{background:none;padding-bottom:0}
 .hserit .cardio{background:color-mix(in srgb,var(--c) 26%,white);color:color-mix(in srgb,var(--c) 60%,black)}
 .hkal{display:flex;gap:12px;align-items:center;min-height:48px;padding:12px 14px;border-radius:14px;background:var(--bg);font-size:14.5px}
 .hkal input{width:22px;height:22px;flex:none;accent-color:var(--brand)}
+.psimge{display:inline-block;width:20px;height:20px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
