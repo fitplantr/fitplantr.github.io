@@ -221,7 +221,7 @@ const UYE = (() => {
     if (r.hata) { $('#view').innerHTML = `${kapak}<div class="gkart"><h2>Bağlantı açılamadı</h2><p class="muted">${mesaj(r.hata)}</p>${r.hata === 'ag' ? '<button class="btn block primary" data-act="udavet">Tekrar dene</button>' : ''}${kal}</div>`; return; }
     form(`${kapak}${kurDugmesi()}<form class="gkart" id="gform"><h2>Hoş geldin ${esc(r.ad)}</h2>
       <p class="muted" style="margin-top:0">Kendine bir şifre belirle. Sonraki girişlerinde adın, soyadın ve bu şifre yeterli.</p>
-      <p class="muted small">Salon yöneticin programını, profilini, devam ve beslenme kayıtlarını görebilir.</p>
+      <p class="muted small">Salon yöneticin programını, profilini, devam ve beslenme kayıtlarını görebilir; programını düzenleyebilir.</p>
       ${oturum ? `<p class="note">Bu telefonda şu an ${esc(oturum.uye.ad)} ${esc(oturum.uye.soyad)} hesabı açık. Devam edersen ${esc(r.ad)} ${esc(r.soyad)} hesabına geçilir.</p>` : ''}
       <input type="text" name="username" autocomplete="username" value="${esc(r.ad)} ${esc(r.soyad)}" hidden>
       ${sifreAlani('gSifre', 'Şifre (en az 6 karakter)', 'autocomplete="new-password" required minlength="6"')}
@@ -294,7 +294,7 @@ const UYE = (() => {
     <div class="row" style="gap:12px;margin-bottom:12px"><span class="bas">${esc(u.ad[0] + u.soyad[0])}</span><div class="grow"><div style="font-weight:800">${esc(u.ad)} ${esc(u.soyad)}</div>
     <div class="muted small">${u.yonetici ? 'Yönetici' : u.bitis ? `Üyelik bitişi: ${tarih(u.bitis)}` : 'Süresiz üyelik'}</div></div></div>
     <p class="muted small" id="esitDurum" role="status" style="margin:0 0 12px">${durumMetni()}</p>
-    ${u.yonetici ? '' : '<p class="muted small" style="margin:0 0 12px">Salon yöneticin programını, profilini, devam ve beslenme kayıtlarını görebilir.</p>'}
+    ${u.yonetici ? '' : '<p class="muted small" style="margin:0 0 12px">Salon yöneticin programını, profilini, devam ve beslenme kayıtlarını görebilir; programını düzenleyebilir.</p>'}
     ${u.yonetici ? '<button class="btn block primary" style="margin-bottom:10px" data-act="upanel">Yönetici paneli</button>' : ''}
     <div class="grid2"><button class="btn" data-act="usifre">Şifremi değiştir</button><button class="btn" data-act="ucikis">Çıkış yap</button></div></section>`; };
   function sifreSayfasi() {
@@ -318,7 +318,7 @@ const UYE = (() => {
   function yoneticiHatasi(h) { if (['oturum', 'pasif', 'suresi_doldu'].includes(h)) { engelle(h); return true; } return false; }
   function panel(v) {
     if (!oturum?.uye.yonetici) { go('today'); return; }
-    v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Yönetici paneli</h2><div class="muted small">Programını ve değerlerini görmek için üyeye dokun.</div></div>
+    v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Yönetici paneli</h2><div class="muted small">Değerlerini görmek ve programını düzenlemek için üyeye dokun.</div></div>
       <div class="grid2" style="margin-bottom:14px"><button class="btn primary" data-act="uyeni">+ Yeni üye</button><button class="btn" data-act="ubildirim">${I.bell} Bildirim gönder</button></div><div id="uozet"></div>
       <input id="uara" placeholder="Üye ara…" aria-label="Üye ara" value="${esc(arama)}" autocomplete="off" style="margin-bottom:10px"><div id="uliste"></div>`;
     $('#uara').addEventListener('input', e => { arama = e.target.value; listeCiz(); });
@@ -339,23 +339,23 @@ const UYE = (() => {
       <span class="grow"><b>${esc(u.ad)} ${esc(u.soyad)}</b><small>${u.bitis ? `Bitiş: ${tarih(u.bitis)}` : 'Süresiz üyelik'}</small><small>${once(u.son_giris)}${u.bildirim ? ', bildirimi açık' : ''}</small></span><span class="udurum">${t}</span></button>`; }).join('')}</div>`
       : `<p class="muted small" style="text-align:center;margin:24px 0">${uye.length ? 'Bu aramada üye bulunamadı.' : 'Henüz üye yok. Yukarıdaki düğmeyle ilk üyeni ekle.'}</p>`;
   }
-  // ---------- üyenin programı ve değerleri (yalnız okunur) ----------
+  // ---------- üyenin programı ve değerleri (yalnız programı değiştirilebilir) ----------
   // Kayıt üyenin telefonundan gelir, güvenilmez: yalnız beklenen alanlar, beklenen türde alınır.
   function ayikla(d) {
     const yazi = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', dizi = x => Array.isArray(x) ? x : [], nes = x => x && typeof x === 'object' ? x : {};
     const gun = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, sec = (x, l) => l.includes(x) ? x : l[0], bos = x => x == null || x === '' ? null : num(x);
     const p = nes(d.profile), c = { profile: { sex: sec(p.sex, ['m', 'f']), goal: sec(p.goal, ['maintain', 'cut', 'bulk']) }, weeks: [], log: {} }, def = defaultState().profile;
     for (const k of ['age', 'height', 'weight', 'activity']) c.profile[k] = p[k] == null ? def[k] : num(p[k]);
-    for (const w of dizi(d.weeks).slice(0, 52)) {
+    for (const w of (Array.isArray(d.weeks) ? d.weeks : d.program ? [{ days: d.program }] : []).slice(0, 52)) {
       const days = {};
-      for (let i = 0; i < 7; i++) { const g = nes(nes(nes(w).days)[i]); days[i] = { title: yazi(g.title, 80) || 'Dinlenme', type: sec(g.type, ['rest', 'strength', 'cardio']), minutes: num(g.minutes), exercises: dizi(g.exercises).slice(0, 60).map(e => ({ name: yazi(nes(e).name, 120) })) }; }
+      for (let i = 0; i < 7; i++) { const g = nes(nes(nes(w).days)[i]); days[i] = { title: yazi(g.title, 80) || 'Dinlenme', type: sec(g.type, ['rest', 'strength', 'cardio']), minutes: num(g.minutes), exercises: dizi(g.exercises).slice(0, 60).map(e => ex(yazi(nes(e).name, 120))).filter(e => e.name) }; }
       c.weeks.push({ days });
     }
     if (gun.test(d.rotStart)) c.rotStart = d.rotStart;
     for (const [k, l] of Object.entries(nes(d.log))) if (gun.test(k) && l && typeof l === 'object') c.log[k] = { status: ['done', 'missed'].includes(l.status) ? l.status : null, cardioMin: num(l.cardioMin), burned: bos(l.burned), minutes: bos(l.minutes), food: dizi(l.food).slice(0, 200).map(f => ({ n: yazi(nes(f).n, 120), kcal: num(nes(f).kcal), p: num(nes(f).p), c: num(nes(f).c) })) };
     return hazirla(c);
   }
-  let bak = null; // { u, d, zaman, hazirProfil, hazirProgram, sekme, hafta, geri }
+  let bak = null; // { u, d, ham (programın sunucudaki hali), acmamis, zaman, hazirProfil, hazirProgram, sekme, hafta, geri }
   // uygulamanın hesapları S üzerinden çalışır: kısa süre üyenin kaydıyla hesaplatıp hemen geri al
   const uyeyle = f => { const ben = S; S = bak.d; try { return f(); } finally { S = ben; } };
   async function uyeDetay(id) {
@@ -365,11 +365,39 @@ const UYE = (() => {
     const r = await cagir('fp_uye_kayit', { p_oturum: oturum.anahtar, p_id: id });
     if (bak !== benim || !$('#udetay')) return;
     if (r.hata) { if (!yoneticiHatasi(r.hata)) detayCiz(`<p>${mesaj(r.hata)}</p><button class="btn block primary" data-act="udetay" data-id="${u.id}">Tekrar dene</button>`); return; }
-    if (!r.veri) { detayCiz('<p class="note">Bu üye uygulamayı henüz açmamış. İlk girişinden sonra programı ve değerleri burada görünür.</p>'); return; }
     const h = hazirla({});
-    bak.d = ayikla(r.veri); bak.zaman = r.guncelleme;
+    // uygulamayı hiç açmamış üyeye program şimdiden hazırlanabilir; ilk girişinde onu bulur
+    if (!r.veri) { bak.acmamis = true; bak.sekme = 'program'; }
+    bak.d = ayikla(r.veri || h); bak.ham = r.veri?.weeks ?? null; bak.zaman = r.guncelleme;
     bak.hazirProfil = ayni(bak.d.profile, ayikla(h).profile); bak.hazirProgram = ayni(bak.d.weeks, ayikla(h).weeks);
     detayCiz();
+  }
+  // Üyenin programını değiştirir. Sunucu yalnız programı yazar; üyenin o sırada girdiği kayıtlar bozulmaz.
+  async function programYaz(f) {
+    const b = bak, yeni = { ...b.d, weeks: JSON.parse(JSON.stringify(b.d.weeks)) }, ben = S;
+    S = yeni; try { f(); } finally { S = ben; }
+    const r = await cagir('fp_uye_program', { p_oturum: oturum.anahtar, p_id: b.u.id, p_haftalar: yeni.weeks, p_baslangic: yeni.rotStart, p_eski: b.ham });
+    if (r.cakisma) { toast('Üye programını az önce değiştirmiş. Güncel hali açıldı.'); if (bak === b && $('#sheet').classList.contains('open')) { await uyeDetay(b.u.id); if (bak.d) { bak.sekme = 'program'; detayCiz(); } } return false; }
+    if (r.hata) { if (!yoneticiHatasi(r.hata)) toast(r.hata === 'ag' ? 'Kaydedilemedi. İnternetini kontrol edip tekrar dene.' : mesaj(r.hata)); return false; }
+    b.d = yeni; b.ham = yeni.weeks; b.hazirProgram = false;
+    toast('Program kaydedildi. Üye uygulamayı açınca görecek.'); return true;
+  }
+  const kendiHaftasi = () => bak.hafta ?? uyeyle(() => weekIdx(new Date()));
+  function gunDuzenle(i) {
+    const w = kendiHaftasi();
+    editDay(i, { kisi: `${bak.u.ad} ${bak.u.soyad}`, w, plan: uyeyle(() => planOf(w, i)), kaydet: p => programYaz(() => { S.weeks[w].days[i] = p; }), geri: () => detayCiz() });
+  }
+  async function haftaIslemi(a, t) {
+    const w = kendiHaftasi(); let hafta = w;
+    if (a === 'uhaftasil' && !confirm(`${weekName(w)} silinsin mi? Üyenin geçmiş kayıtları silinmez.`)) return;
+    t.disabled = true;
+    const oldu = await programYaz(() => {
+      if (a === 'uhaftaek') { hafta = S.weeks.length; S.weeks.push(JSON.parse(JSON.stringify(S.weeks[w]))); }
+      else if (a === 'uhaftasimdi') setCurrentWeek(w);
+      else { const cur = weekIdx(new Date()); S.weeks.splice(w, 1); setCurrentWeek(Math.min(cur > w ? cur - 1 : cur, S.weeks.length - 1)); hafta = null; }
+    });
+    if (!t.isConnected) return;
+    if (oldu) { bak.hafta = hafta; detayCiz(); } else t.disabled = false;
   }
   function detayCiz(govde) {
     const u = bak.u, [t, c] = durum(u), yer = $('#udetay') ? $('#sheet').scrollTop : 0;
@@ -404,8 +432,10 @@ const UYE = (() => {
   }
   function detayProgram() {
     const n = S.weeks.length, cur = weekIdx(new Date()), w = bak.hafta ?? cur;
-    return `${bak.hazirProgram ? '<p class="note" style="margin:0 0 12px">Üye uygulamanın hazır programını kullanıyor, değişiklik yapmamış.</p>' : ''}
-      ${n > 1 ? `<div class="wtabs" style="margin-bottom:12px">${S.weeks.map((_, i) => `<button class="${i === w ? 'on' : ''}" aria-pressed="${i === w}" data-act="uhafta" data-w="${i}">${weekName(i)}${i === cur ? '<i>bu hafta</i>' : ''}</button>`).join('')}</div>` : ''}${haftaKartlari(w, false)}`;
+    return `${bak.acmamis ? '<p class="note" style="margin:0 0 12px">Üye uygulamayı henüz açmamış. Programını şimdiden hazırlayabilirsin; ilk girişinde bunu görür.</p>' : bak.hazirProgram ? '<p class="note" style="margin:0 0 12px">Üye uygulamanın hazır programını kullanıyor, değişiklik yapmamış.</p>' : ''}
+      ${n > 1 ? `<div class="wtabs" style="margin-bottom:12px">${S.weeks.map((_, i) => `<button class="${i === w ? 'on' : ''}" aria-pressed="${i === w}" data-act="uhafta" data-w="${i}">${weekName(i)}${i === cur ? '<i>bu hafta</i>' : ''}</button>`).join('')}</div>` : ''}
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:14px">${w === cur ? '' : `<button class="btn sm primary" data-act="uhaftasimdi">${weekName(w)} bu hafta olsun</button>`}<button class="btn sm" data-act="uhaftaek">${n > 1 ? 'Bu haftayı kopyala' : '+ Hafta ekle'}</button>${n > 1 ? '<button class="btn sm danger" data-act="uhaftasil">Haftayı sil</button>' : ''}</div>
+      ${haftaKartlari(w, 'ugunduz')}`;
   }
   function detayYemek() {
     const d = donem(), g = d.r.days.filter(x => S.log[x.k]?.food?.length), ort = f => g.length ? g.reduce((a, x) => a + f(x.k), 0) / g.length : 0;
@@ -525,6 +555,8 @@ const UYE = (() => {
       case 'usekme': bak.sekme = t.dataset.v; detayCiz(); $('#sheet').scrollTop = 0; break;
       case 'uhafta': bak.hafta = +t.dataset.w; detayCiz(); break;
       case 'udonem': bak.geri = Math.max(0, bak.geri + +t.dataset.n); detayCiz(); break;
+      case 'ugunduz': gunDuzenle(+t.dataset.i); break;
+      case 'uhaftaek': case 'uhaftasil': case 'uhaftasimdi': haftaIslemi(a, t); break;
       case 'ugun': detayGun(t.dataset.k); break;
       case 'ugeri': detayCiz(); break;
       case 'usuz': suzgec = t.dataset.v; listeCiz(); break;

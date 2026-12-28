@@ -564,24 +564,26 @@ function renderProgram(v) {
         <button class="btn sm" data-act="weekcopy">Bu haftayı kopyala</button>
         ${n > 1 ? '<button class="btn sm danger" data-act="weekdel">Haftayı sil</button>' : ''}</div>
     </section>` +
-    haftaKartlari(w, true) + `<div class="note">Tüm ağırlık hareketleri 3 set × 8 tekrar. Her hareketin son setinde zorlanana kadar devam et.</div>`;
+    haftaKartlari(w, 'editday') + `<div class="note">Tüm ağırlık hareketleri 3 set × 8 tekrar. Her hareketin son setinde zorlanana kadar devam et.</div>`;
 }
-// bir haftanın yedi günü; duzenle kapalıysa yalnız okunur (yönetici üyenin programına bakarken)
-function haftaKartlari(w, duzenle) {
+// bir haftanın yedi günü; islem: "Düzenle" düğmesinin işi (kendi programında editday, yönetici üyeninkine bakarken ugunduz)
+function haftaKartlari(w, islem) {
+  const duzenle = islem === 'editday';
   const today = new Date().getDay(), isCur = w === weekIdx(new Date());
   return [1, 2, 3, 4, 5, 6, 0].map(i => {
       const p = planOf(w, i), c = dayColor(i, w);
       const satir = (ad, metin) => { const ic = `<span class="thumb">${ANIM.thumb(ANIM.find(ad))}</span><span class="grow">${esc(metin)}</span>`; return `<li>${duzenle ? `<button data-act="move" data-name="${esc(ad)}">${ic}</button>` : `<div class="oku">${ic}</div>`}</li>`; };
       return `<section class="card pcard" style="--c:${c};--day:${c}"><div class="phead"><div class="grow"><div class="pd">${DAY_NAMES[i]}${i === today && isCur ? ' (bugün)' : ''}</div><div class="pt">${esc(p.title)}</div></div>
-          ${duzenle ? `<button class="btn sm" data-act="editday" data-i="${i}" aria-label="${DAY_NAMES[i]} gününü düzenle">Düzenle</button>` : ''}</div>
+          <button class="btn sm" data-act="${islem}" data-i="${i}" aria-label="${DAY_NAMES[i]} gününü düzenle">Düzenle</button></div>
         ${p.type === 'strength' ? `<ul class="plist">${p.exercises.map(e => { const d = ANIM.find(e.name); return satir(e.name, d ? d.name : e.name); }).join('')}</ul>`
           : p.type === 'cardio' ? `<ul class="plist">${satir('Kardiyo', p.minutes + ' dakika kardiyo')}</ul>` : `<div class="prest">${duzenle ? 'Bugün antrenman yok, kasların toparlansın.' : 'Antrenman yok.'}</div>`}</section>`;
     }).join('');
 }
-function editDay(i) {
-  const w = progWeek ?? weekIdx(new Date());
-  const p = JSON.parse(JSON.stringify(planOf(w, i)));
-  const draw = () => openSheet(`<div class="grab"></div><h2>${weekName(w)} · ${DAY_NAMES[i]}</h2>
+// uye verilirse yönetici bir üyenin gününü düzenler: { kisi, w, plan, kaydet(p), geri() }
+function editDay(i, uye) {
+  const w = uye ? uye.w : progWeek ?? weekIdx(new Date());
+  const p = JSON.parse(JSON.stringify(uye ? uye.plan : planOf(w, i)));
+  const draw = () => openSheet(`<div class="grab"></div>${uye ? `<p class="muted small" style="margin:0">${esc(uye.kisi)}</p>` : ''}<h2>${weekName(w)} · ${DAY_NAMES[i]}</h2>
     <label class="f">Başlık<input id="pdTitle" value="${esc(p.title)}"></label>
     <div class="grid2"><label class="f">Gün türü<select id="pdType">
       <option value="strength" ${p.type === 'strength' ? 'selected' : ''}>Ağırlık</option>
@@ -592,18 +594,25 @@ function editDay(i) {
         <div class="grow">${d ? `<div style="font-weight:650">${esc(d.name)}</div><input type="hidden" value="${esc(e.name)}" data-pe="name" data-j="${j}">` : `<input value="${esc(e.name)}" data-pe="name" data-j="${j}" placeholder="Hareket adı">`}</div>
         <button class="btn sm" data-act="exup" data-j="${j}" aria-label="Yukarı taşı">↑</button><button class="btn sm danger" data-act="exdel" data-j="${j}" aria-label="Sil">×</button></div>`; }).join('') +
       `<div class="grid2"><button class="btn primary" data-act="expick">+ Kütüphaneden ekle</button><button class="btn" data-act="exadd">+ Elle yaz</button></div>` : ''}
-    <div class="grid2" style="margin-top:16px"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="pdsave">Kaydet</button></div>`);
+    <div class="grid2" style="margin-top:16px"><button class="btn" data-act="${uye ? 'ugeri' : 'close'}">Vazgeç</button><button class="btn primary" data-act="pdsave">Kaydet</button></div>`, uye?.geri);
   const sync = () => {
     p.title = $('#pdTitle').value.trim() || p.title; p.minutes = num($('#pdMin').value);
     $$('[data-pe]').forEach(el => { const e = p.exercises[+el.dataset.j]; if (e) e.name = el.value; });
   };
   editDay.ctx = {
     exadd: () => { sync(); p.exercises.push(ex('')); draw(); },
-    pick: () => { sync(); openPicker(ds => { for (const d of ds) p.exercises.push(ex(d.en || d.name)); draw(); }, draw); },
+    pick: () => { sync(); openPicker(ds => { for (const d of ds) p.exercises.push(ex(d.en || d.name)); draw(); }, draw, uye ? 2 : 1); },
     exdel: j => { sync(); p.exercises.splice(j, 1); draw(); },
     exup: j => { sync(); if (j > 0) [p.exercises[j - 1], p.exercises[j]] = [p.exercises[j], p.exercises[j - 1]]; draw(); },
     type: () => { sync(); p.type = $('#pdType').value; if (p.type === 'strength' && !p.exercises.length) p.exercises.push(ex('')); if (p.type === 'cardio' && !p.minutes) p.minutes = 45; draw(); },
-    save: () => { sync(); p.exercises = p.exercises.filter(e => e.name.trim()); S.weeks[w].days[i] = p; save(); closeSheet(); render(); toast('Program kaydedildi'); },
+    save: async () => {
+      sync(); const dolu = { ...p, exercises: p.exercises.filter(e => e.name.trim()) };
+      if (!uye) { S.weeks[w].days[i] = dolu; save(); closeSheet(); render(); toast('Program kaydedildi'); return; }
+      const d = $('[data-act=pdsave]'); d.disabled = true; d.textContent = 'Kaydediliyor…';
+      const oldu = await uye.kaydet(dolu);
+      if (!d.isConnected) return; // bu arada sayfa kapatılmış ya da yenilenmiş
+      if (oldu) uye.geri(); else { d.disabled = false; d.textContent = 'Kaydet'; }
+    },
   };
   draw();
 }
@@ -682,12 +691,12 @@ function openAddTo(ids, onDone, ust) {
   };
   draw();
 }
-function openPicker(onPick, onBack) {
+function openPicker(onPick, onBack, derin) {
   const sel = new Set();
   const btn = () => { const b = $('#pickOk'); if (b) { b.disabled = !sel.size; b.textContent = sel.size ? `${sel.size} hareketi ekle` : 'Hareket seç'; } };
   const draw = () => {
     openSheet(`<div class="grab"></div><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Kütüphaneden seç</h2><button class="btn sm" data-act="pickback">‹ Geri</button></div>
-      ${libFilters('pick')}<div id="pickOut">${libGrid(libItems(libGroup, libQuery), 'pickone', sel)}</div><div class="pickfoot"><button class="btn block primary" id="pickOk" data-act="pickok"></button></div>`, onBack); btn();
+      ${libFilters('pick')}<div id="pickOut">${libGrid(libItems(libGroup, libQuery), 'pickone', sel)}</div><div class="pickfoot"><button class="btn block primary" id="pickOk" data-act="pickok"></button></div>`, onBack, derin); btn();
     showGroup();
     $('#pickQ').addEventListener('input', e => { libQuery = e.target.value; $('#pickOut').innerHTML = libGrid(libItems(libGroup, libQuery), 'pickone', sel); });
   };
@@ -798,14 +807,15 @@ function scheduleReminder() {
 
 // ---------- alt sayfa ----------
 let ustSayfa = null; // iç içe açılan sayfada geri gidince çağrılır (bir önceki sayfayı yeniden açar)
-function openSheet(html, ust) { const s = $('#sheet'); s.style.removeProperty('--day'); s.innerHTML = html; s.scrollTop = 0; s.classList.add('open'); $('#sheetBg').classList.add('open'); ustSayfa = ust || null; gecmis(); }
+let derinlik = 0;    // sayfanın kaç sayfa içeride olduğu
+function openSheet(html, ust, derin = 1) { const s = $('#sheet'); s.style.removeProperty('--day'); s.innerHTML = html; s.scrollTop = 0; s.classList.add('open'); $('#sheetBg').classList.add('open'); ustSayfa = ust || null; derinlik = ust ? derin : 0; gecmis(); }
 function closeSheet() { $('#sheet').classList.remove('open'); $('#sheetBg').classList.remove('open'); ustSayfa = null; gecmis(); setTimeout(() => { if (!$('#sheet').classList.contains('open')) $('#sheet').innerHTML = ''; }, 300); }
 
 // ---------- telefonun geri tuşu ----------
 // Açık her ekran tarayıcı geçmişinde bir basamaktır: Bugün 0, diğer sekmeler +1, açık sayfa +1, onun içinden açılan +1.
 // Geri tuşu bir basamak iner; düğmeyle kapatılan ekranın basamağı da geçmişten silinir.
 let basamak = history.state?.fp || 0, geriAlinan = false, gecmisSaat = 0;
-const olmasiGereken = () => (UYE.acikMi() && TAB !== 'today' ? 1 : 0) + ($('#sheet').classList.contains('open') ? (ustSayfa ? 2 : 1) : 0);
+const olmasiGereken = () => (UYE.acikMi() && TAB !== 'today' ? 1 : 0) + ($('#sheet').classList.contains('open') ? 1 + (ustSayfa ? derinlik : 0) : 0);
 function gecmis() { clearTimeout(gecmisSaat); gecmisSaat = setTimeout(gecmisEsitle, 0); }
 function gecmisEsitle() {
   if (geriAlinan) return; // önceki geri alma bitince popstate yeniden çağırır
