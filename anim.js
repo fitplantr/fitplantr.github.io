@@ -123,7 +123,7 @@ const ANIM = (() => {
     return null;
   }
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>';
-  const SURUM = '?v=6';                                                        // videolar yenilenince artır
+  const SURUM = '?v=7';                                                        // videolar yenilenince artır
   // iPhone/Safari mp4'ü, diğerleri daha küçük olan webm'i kullanır; internetsiz kullanım için de yalnızca bu tür iner
   const MP4 = /^Apple/.test(navigator.vendor || '') || !document.createElement('video').canPlayType('video/webm');
   const BICIM = MP4 ? ['mp4', 'webm'] : ['webm', 'mp4'];
