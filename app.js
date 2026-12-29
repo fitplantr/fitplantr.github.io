@@ -7,11 +7,11 @@ const DAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cu
 const DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-const MET = { strength: 5.0, cardio: 7.0 };
+const MET = { strength: 5.0, pilates: 3.0, cardio: 7.0 };
 const TYPE_COLOR = { cardio: '#0e7490', rest: '#4b4a63' };
 const STRENGTH_COLORS = ['#d91a55', '#2456f5', '#08804f', '#c2410c', '#7c2fe0', '#0e7490', '#a3216f'];
 // her kas grubunun kendi rengi (kütüphane, etiketler, hareket sayfası)
-const GROUP_COLOR = { 'Göğüs': '#d91a55', 'Omuz': '#c2410c', 'Sırt': '#2456f5', 'Biceps': '#7c2fe0', 'Triceps': '#a3216f', 'Bacak': '#08804f', 'Karın': '#96600a', 'Kardiyo': '#0e7490' };
+const GROUP_COLOR = { 'Göğüs': '#d91a55', 'Omuz': '#c2410c', 'Sırt': '#2456f5', 'Biceps': '#7c2fe0', 'Triceps': '#a3216f', 'Bacak': '#08804f', 'Karın': '#96600a', 'Pilates': '#6d2c63', 'Kardiyo': '#0e7490' };
 const gc = g => GROUP_COLOR[g] || '#17131f';
 
 const ex = (name) => ({ name, sets: 3, reps: 8, lastFailure: true });
@@ -94,6 +94,12 @@ function setCurrentWeek(w) { // bu haftayı w. hafta yapacak şekilde döngü ba
   S.rotStart = keyOf(addDays(startOfWeek(new Date()), -7 * w));
 }
 const typeName = t => t === 'strength' ? 'Ağırlık' : t === 'cardio' ? 'Kardiyo' : 'Dinlenme';
+// pilates günü kayıtta ağırlık günüyle aynı türdür; hareketlerinin hepsi pilatesse öyle adlandırılır
+const pilatesMi = p => p.type === 'strength' && p.exercises.length > 0 && p.exercises.every(e => ANIM.find(e.name)?.group === 'Pilates');
+const gunAdi = p => pilatesMi(p) ? 'Pilates' : typeName(p.type);
+const setMetni = p => pilatesMi(p) ? '10 yavaş tekrar, 2 tur' : '3 set × 8 tekrar';
+const setNotu = l => { const g = l.filter(p => p.type === 'strength'), n = g.filter(pilatesMi).length; return [n < g.length ? 'Ağırlık hareketleri 3 set × 8 tekrar yapılır, her hareketin son setinde zorlanana kadar devam et.' : '', n ? `Pilates hareketlerini sırayla 10 yavaş tekrar yap${g.some(p => p.exercises.some(e => e.name === 'Pilates Hundred')) ? ' (Yüzler’de 100’e kadar say)' : ''}, kısa bir moladan sonra baştan bir tur daha dön.` : ''].filter(Boolean).join(' '); };
+const agirlikAdi = weeks => { const g = weeks.flatMap(w => Object.values(w.days)).filter(p => p.type === 'strength'), n = g.filter(pilatesMi).length; return !n ? 'Ağırlık' : n === g.length ? 'Pilates' : 'Ağırlık ve pilates'; };
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -129,7 +135,7 @@ function antrenmanKcal(k) {
   const l = S.log[k]; if (!l || l.status !== 'done') return 0;
   if (l.burned != null && l.burned !== '') return num(l.burned);
   const plan = planFor(fromKey(k));
-  return estimateBurn(plan.type === 'rest' ? 'cardio' : plan.type, minutesFor(k));
+  return estimateBurn(plan.type === 'rest' ? 'cardio' : pilatesMi(plan) ? 'pilates' : plan.type, minutesFor(k));
 }
 // o günkü bütün hareket: antrenman, eklenen egzersizler ve adım (bazal hariç)
 const burnedFor = k => antrenmanKcal(k) + EGZ.kcal(k) + EGZ.adimKcal(k);
@@ -208,9 +214,9 @@ function renderToday(v) {
   html += weekStrip(d) + (bos ? `<section class="hero rest"><div class="eyebrow">Programın henüz boş</div><div class="title">Kendine bir program seç</div><div class="meta">Hedefine ve ayırabildiğin güne göre hazır programlardan birini uygula ya da kendin hazırla.</div>
     <div class="grid2" style="margin-top:16px"><button class="btn" data-act="hazir">Hazır program</button><button class="btn" data-act="gotab" data-tab="program">Kendim yapayım</button></div></section>` : `<section class="hero${plan.type === 'rest' ? ' rest' : ''}">${ilk && ilk.video ? `<img src="${ANIM.kapak(ilk)}" alt="">` : ''}
     ${status === 'done' ? '<span class="status" style="color:var(--ok)">Tamamlandı</span>' : status === 'missed' ? '<span class="status" style="color:var(--bad)">Gidilmedi</span>' : ''}
-    <div class="eyebrow">Bugün, ${plan.type === 'rest' ? 'mola' : typeName(plan.type).toLocaleLowerCase('tr') + ' günü'}</div>
+    <div class="eyebrow">Bugün, ${plan.type === 'rest' ? 'mola' : gunAdi(plan).toLocaleLowerCase('tr') + ' günü'}</div>
     <div class="title">${esc(plan.title)}</div>
-    <div class="meta">${plan.type === 'strength' ? `${plan.exercises.length} hareket, 3 set × 8 tekrar` : plan.type === 'cardio' ? `${plan.minutes} dakika` : 'Bugün dinlen, kasların toparlansın.'}</div>
+    <div class="meta">${plan.type === 'strength' ? `${plan.exercises.length} hareket, ${setMetni(plan)}` : plan.type === 'cardio' ? `${plan.minutes} dakika` : 'Bugün dinlen, kasların toparlansın.'}</div>
   </section>`);
 
   if (plan.type === 'strength') {
@@ -240,7 +246,7 @@ function renderToday(v) {
 
   if (plan.type !== 'rest') {
     html += `<section class="card"><h3>Antrenmanın kalorisi</h3>
-      <label class="f">Saatinin gösterdiği aktif kalori (isteğe bağlı)<input inputmode="numeric" value="${esc(l.burned ?? '')}" placeholder="Tahmini: ${fmt(estimateBurn(plan.type, minutesFor(k)))} kcal" data-act="burned"></label>
+      <label class="f">Saatinin gösterdiği aktif kalori (isteğe bağlı)<input inputmode="numeric" value="${esc(l.burned ?? '')}" placeholder="Tahmini: ${fmt(estimateBurn(pilatesMi(plan) ? 'pilates' : plan.type, minutesFor(k)))} kcal" data-act="burned"></label>
       <button class="btn block" data-act="hr">${I.heart} Nabız cihazı bağla</button>
       <div id="hrBox"></div></section>`;
   }
@@ -489,7 +495,7 @@ function renderReport(v) {
   <section class="grid2" style="margin-bottom:14px">
     <div class="stat" style="--c:var(--brand)"><div class="v">${r.rate}<small>%</small> ${delta(r.rate, p.rate)}</div><div class="l">Devam oranı · ${r.done}/${r.planned} gün</div></div>
     <div class="stat" style="--c:#7c2fe0"><div class="v">${streak()} <small>gün</small></div><div class="l">Kesintisiz seri</div></div>
-    <div class="stat" style="--c:var(--ok)"><div class="v">${r.strength} <small>ağırlık</small> ${r.cardio} <small>kardiyo</small></div><div class="l">Yapılan antrenman</div></div>
+    <div class="stat" style="--c:var(--ok)"><div class="v">${r.strength} <small>${agirlikAdi(S.weeks).toLocaleLowerCase('tr')}</small> ${r.cardio} <small>kardiyo</small></div><div class="l">Yapılan antrenman</div></div>
     <div class="stat" style="--c:var(--bad)"><div class="v">${r.missed}</div><div class="l">Gidilmeyen${r.unmarked ? ` · ${r.unmarked} işaretsiz` : ''}</div></div>
     <div class="stat" style="--c:#d9480f"><div class="v">${fmt(r.burned)} ${delta(r.burned, p.burned)}</div><div class="l">Hareketle yakılan kcal</div></div>
     <div class="stat" style="--c:#0e7490"><div class="v">${fmt(avgIntake)}</div><div class="l">Günlük ort. alınan kcal</div></div>
@@ -526,7 +532,7 @@ function attendanceStrip(days, islem = 'day') {
 async function shareReport() {
   const s = $('#view')._summary; if (!s) return;
   const r = s.r;
-  const txt = `FitPlan raporu: ${s.label}\nDevam: %${r.rate} (${r.done}/${r.planned} gün)\nAğırlık: ${r.strength}, kardiyo: ${r.cardio} (${fmt(r.cardioMin)} dk)\nGidilmeyen: ${r.missed}\nEklenen egzersiz: ${r.eg} kez, ${fmt(r.egDk)} dk${r.adimGun ? `\nGünlük ort. adım: ${fmt(r.adim / r.adimGun)}` : ''}\nHareketle yakılan: ${fmt(r.burned)} kcal\nGünlük ort. alınan: ${fmt(s.avgIntake)} kcal\nSeri: ${streak()} gün`;
+  const txt = `FitPlan raporu: ${s.label}\nDevam: %${r.rate} (${r.done}/${r.planned} gün)\n${agirlikAdi(S.weeks)}: ${r.strength}, kardiyo: ${r.cardio} (${fmt(r.cardioMin)} dk)\nGidilmeyen: ${r.missed}\nEklenen egzersiz: ${r.eg} kez, ${fmt(r.egDk)} dk${r.adimGun ? `\nGünlük ort. adım: ${fmt(r.adim / r.adimGun)}` : ''}\nHareketle yakılan: ${fmt(r.burned)} kcal\nGünlük ort. alınan: ${fmt(s.avgIntake)} kcal\nSeri: ${streak()} gün`;
   try { if (navigator.share) { await navigator.share({ title: 'FitPlan raporu', text: txt }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(txt); toast('Rapor panoya kopyalandı'); } catch (e) { openSheet(`<div class="grab"></div><h2>Rapor</h2><textarea rows="9">${esc(txt)}</textarea><button class="btn block" data-act="close" style="margin-top:10px">Kapat</button>`); }
 }
@@ -547,7 +553,7 @@ function renderProgram(v) {
         <button class="btn sm" data-act="weekcopy">Bu haftayı kopyala</button>
         ${n > 1 ? '<button class="btn sm danger" data-act="weekdel">Haftayı sil</button>' : ''}</div>
     </section>` +
-    haftaKartlari(w, 'editday') + `<div class="note">Tüm ağırlık hareketleri 3 set × 8 tekrar. Her hareketin son setinde zorlanana kadar devam et.</div>`;
+    haftaKartlari(w, 'editday') + `${setNotu(Object.values(S.weeks[w].days)) ? `<div class="note">${setNotu(Object.values(S.weeks[w].days))}</div>` : ''}`;
 }
 // bir haftanın yedi günü; islem: "Düzenle" düğmesinin işi (kendi programında editday, yönetici üyeninkine bakarken ugunduz)
 // islem boşsa yalnız gösterilir (hazır program önizlemesi: pr, S yerine bakılacak program)
@@ -570,7 +576,7 @@ function editDay(i, uye) {
   const draw = () => openSheet(`<div class="grab"></div>${uye ? `<p class="muted small" style="margin:0">${esc(uye.kisi)}</p>` : ''}<h2>${weekName(w)} · ${DAY_NAMES[i]}</h2>
     <label class="f">Başlık<input id="pdTitle" value="${esc(p.title)}"></label>
     <div class="grid2"><label class="f">Gün türü<select id="pdType">
-      <option value="strength" ${p.type === 'strength' ? 'selected' : ''}>Ağırlık</option>
+      <option value="strength" ${p.type === 'strength' ? 'selected' : ''}>Ağırlık ya da pilates</option>
       <option value="cardio" ${p.type === 'cardio' ? 'selected' : ''}>Kardiyo</option>
       <option value="rest" ${p.type === 'rest' ? 'selected' : ''}>Dinlenme</option></select></label>
     <label class="f">Süre (dk)<input id="pdMin" inputmode="numeric" value="${p.minutes || ''}"></label></div>
@@ -650,7 +656,7 @@ function openAddTo(ids, onDone, ust) {
       ${S.weeks.length > 1 ? `<h3>Hangi hafta?</h3><div class="wtabs">${S.weeks.map((_, i) => `<button class="${i === w ? 'on' : ''}" data-act="addweek" data-w="${i}">${weekName(i)}</button>`).join('')}</div>` : ''}
       <h3>Hangi gün?</h3><p class="muted small" style="margin:0 0 8px">Birden fazla gün seçebilirsin.</p>
       <div class="daypick">${[1, 2, 3, 4, 5, 6, 0].map(i => { const p = planOf(w, i), on = days.has(i); return `<button class="${on ? 'on' : ''}" style="--c:${dayColor(i, w)}" data-act="addday" data-i="${i}" aria-pressed="${on}"><b>${DAY_NAMES[i]}</b><span>${esc(p.title)}${p.type === 'strength' ? ' · ' + p.exercises.length + ' hareket' : ''}</span><i>${on ? '✓' : ''}</i></button>`; }).join('')}</div>
-      ${[...days].some(i => planOf(w, i).type !== 'strength') ? '<div class="note">Seçtiğin günlerden biri dinlenme ya da kardiyo günü. Eklersen ağırlık gününe dönüşür.</div>' : ''}
+      ${[...days].some(i => planOf(w, i).type !== 'strength') ? '<div class="note">Seçtiğin günlerden biri dinlenme ya da kardiyo günü. Eklersen bu hareketlerin gününe dönüşür.</div>' : ''}
       <div class="grid2" style="margin-top:16px"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="addok" ${days.size ? '' : 'disabled'}>Ekle</button></div>`, ust);
   };
   openAddTo.ctx = {
@@ -761,7 +767,7 @@ function buildICS(alarmMin) {
     // bu günün bu haftaya düşen ilk tarihi; çok haftalı döngüde her nW haftada bir tekrarlar
     let d = new Date(); while (d.getDay() !== i || weekIdx(d) !== w) d = addDays(d, 1);
     const ds = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(hh)}${pad(mm)}00`;
-    const desc = p.type === 'strength' ? p.exercises.map((e, j) => `${j + 1}. ${e.name}`).join('\n') + '\nHer hareket 3 set x 8 tekrar' : `${p.minutes} dakika kardiyo`;
+    const desc = p.type === 'strength' ? p.exercises.map((e, j) => `${j + 1}. ${e.name}`).join('\n') + (pilatesMi(p) ? '\nHer hareket 10 yavaş tekrar, 2 tur' : '\nHer hareket 3 set x 8 tekrar') : `${p.minutes} dakika kardiyo`;
     out.push('BEGIN:VEVENT', `UID:fitplan-${w}-${i}-${stamp}@fitplan.local`, `DTSTAMP:${stamp}`, `DTSTART:${ds}`, `DURATION:PT${Math.max(30, p.minutes || 60)}M`,
       `RRULE:FREQ=WEEKLY;INTERVAL=${nW};BYDAY=${ICS_DAYS[i]}`, `SUMMARY:${fold('Antrenman: ' + p.title)}`, `DESCRIPTION:${fold(desc)}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${fold(p.title + ' zamanı')}`, `TRIGGER:-PT${alarmMin}M`, 'END:VALARM', 'END:VEVENT');

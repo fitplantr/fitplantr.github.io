@@ -443,7 +443,7 @@ const UYE = (() => {
       <div class="ubilgi" style="margin-bottom:20px"><span>Cinsiyet</span><b>${p.sex === 'f' ? 'Kadın' : 'Erkek'}</b><span>Hedef</span><b>${{ cut: 'Yağ yakmak', maintain: 'Kilosunu korumak', bulk: 'Kas kazanmak' }[p.goal]}</b><span>Günlük yaşam</span><b>${aktivite}</b><span>Günlük kalori hedefi</span><b>${fmt(targetKcal())} kcal</b></div>
       <h3>Antrenmana devam</h3>${donemSecimi(d)}
       <div class="grid2" style="margin-bottom:12px">${kutu('var(--brand)', `${r.rate}<small>%</small>`, '', `Devam oranı, ${r.done}/${r.planned} gün`)}${kutu('#7c2fe0', streak(), 'antrenman', 'Aralıksız seri')}
-        ${kutu('var(--ok)', `${r.strength} <small>ağırlık</small> ${r.cardio} <small>kardiyo</small>`, '', 'Yapılan antrenman')}${kutu('var(--bad)', r.missed, '', `Gidilmeyen${r.unmarked ? `, ${r.unmarked} işaretsiz` : ''}`)}
+        ${kutu('var(--ok)', `${r.strength} <small>${agirlikAdi(S.weeks).toLocaleLowerCase('tr')}</small> ${r.cardio} <small>kardiyo</small>`, '', 'Yapılan antrenman')}${kutu('var(--bad)', r.missed, '', `Gidilmeyen${r.unmarked ? `, ${r.unmarked} işaretsiz` : ''}`)}
         ${kutu('#c2410c', `${r.eg} <small>kez</small> ${fmt(r.egDk)} <small>dk</small>`, '', 'Eklediği egzersiz')}${kutu('#08804f', r.adimGun ? fmt(r.adim / r.adimGun) : 0, '', 'Günlük ort. adım')}</div>
       ${attendanceStrip(d.gunler, 'ugun')}
       <div class="legend"><span><i style="background:var(--ok)"></i>Gitti</span><span><i style="background:var(--bad)"></i>Gitmedi</span><span><i style="background:var(--soft);border-radius:50%;width:7px;height:7px"></i>Antrenman günü</span></div>

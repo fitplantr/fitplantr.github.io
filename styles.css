@@ -391,3 +391,6 @@ body.kilitli{background:none;padding-bottom:0}
 .tsec.iki button,.tsec.bes button{text-align:center}.tsec.bes button{padding:12px 4px}.thata{color:var(--bad);font-weight:700;font-size:14.5px;margin:14px 0 0;min-height:22px}.tdevam{min-height:56px;font-size:16.5px;margin-top:6px}
 .tanit .grid3 label.f{margin:0}.tanit .grid3 input{font-size:20px;font-weight:700;text-align:center;padding:14px 6px}
 .hero .btn{position:relative;z-index:1;background:rgba(255,255,255,.95);border-color:transparent;padding:10px 8px;font-size:14px}
+
+/* kurulum sırasında bilgi yazısı alttaki düğmeleri kapatmasın */
+body:has(.tanit) .toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))}

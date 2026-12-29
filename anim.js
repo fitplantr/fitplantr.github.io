@@ -104,7 +104,7 @@ const ANIM = (() => {
   }
   // FitPlan'ın kendi yeni hareketleri — yeni_liste.js
   for (const x of (typeof LIB_YENI !== 'undefined' ? LIB_YENI : [])) D[x.id] = { ...x, img: null, video: 'video/' + x.id };
-  const GROUPS = ['Göğüs', 'Omuz', 'Sırt', 'Biceps', 'Triceps', 'Bacak', 'Karın', 'Kardiyo'];
+  const GROUPS = ['Göğüs', 'Omuz', 'Sırt', 'Biceps', 'Triceps', 'Bacak', 'Karın', 'Pilates', 'Kardiyo'];
 
   const MATCH = [
     ['machine shoulder press', 'machineShoulder'], ['makinede omuz press', 'machineShoulder'], ['overhead press', 'overheadPress'], ['military press', 'overheadPress'],

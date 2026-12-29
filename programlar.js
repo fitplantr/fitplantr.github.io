@@ -7,7 +7,7 @@ const HAZIR = (() => {
   const K = (minutes, title = 'Kardiyo') => ({ title, type: 'cardio', minutes, exercises: [] });
   const D = () => ({ title: 'Dinlenme', type: 'rest', minutes: 0, exercises: [] });
   // [kimlik, görünen ad, renk]
-  const TURLER = [['hepsi', 'Tümü', '#17131f'], ['yeni', 'Yeni başlayan', '#2456f5'], ['ver', 'Kilo verme', '#c2410c'], ['al', 'Kilo alma', '#7c2fe0'], ['form', 'Formda kalma', '#08804f'], ['ev', 'Evde', '#0e7490']];
+  const TURLER = [['hepsi', 'Tümü', '#17131f'], ['yeni', 'Yeni başlayan', '#2456f5'], ['ver', 'Kilo verme', '#c2410c'], ['al', 'Kilo alma', '#7c2fe0'], ['form', 'Formda kalma', '#08804f'], ['ev', 'Evde', '#0e7490'], ['pilates', 'Pilates', '#6d2c63']];
 
   // gunler: Pazartesiden Pazara. hedef: profildeki kalori hedefi (cut: kilo verme, bulk: kilo alma)
   const LISTE = [
@@ -82,6 +82,39 @@ const HAZIR = (() => {
       gunler: [A('Full Body A', 40, 'Goblet Squat', 'Knee Push Up', 'Bent Over Dumbbell Row', 'Glute Bridge', 'Dumbbell Lateral Raise', 'Crunches'), K(30, 'Tempolu Yürüyüş'),
         A('Full Body B', 40, 'Dumbbell Romanian Deadlift', 'Lunges: Dumbbell', 'Knee Push Up', 'Biceps Curl: Dumbbell', 'Triceps Extension: Dumbbell (Standing)', 'Russian Twist'), D(),
         A('Full Body C', 40, 'Dumbbell Sumo Squat', 'Bent Over Dumbbell Row', 'Bent Over Dumbbell Reverse Fly', 'Glute Bridge', 'Standing Dumbbell Calf Raise', 'Bent Knee Hip Raise'), K(30, 'Tempolu Yürüyüş'), D()] },
+    { id: 'pil-bas', ad: 'Pilates Başlangıç', tur: ['pilates', 'yeni'], seviye: 'Başlangıç', aciklama: 'Yalnız bir yer minderi yeter. Üç kısa ders, temel hareketler ve doğru nefes.',
+      not: 'Tekrar sayısından çok yavaş ve kontrollü çalışmak önemlidir. Belin mindere yapışık kalsın.',
+      gunler: [A('Pilates: Temel Karın', 25, 'Pilates Cat Cow Stretch', 'Pilates Toe Taps', 'Pilates Single Leg Circle', 'Pilates Single Leg Stretch', 'Pilates Spine Stretch Forward', 'Pilates Mermaid'), D(),
+        A('Pilates: Kalça ve Sırt', 25, 'Pilates Cat Cow Stretch', 'Pilates Clamshell', 'Pilates Side Leg Lift', 'Pilates Donkey Kick', 'Pilates Bird Dog', 'Pilates Swan'), D(),
+        A('Pilates: Bütün Vücut', 30, 'Pilates Standing Roll Down', 'Pilates Hundred', 'Pilates Toe Taps', 'Pilates Clamshell', 'Pilates Bird Dog', 'Pilates Spine Twist', 'Pilates Mermaid'), D(), D()] },
+    { id: 'pil-durus', ad: 'Pilates: Duruş ve Esneklik', tur: ['pilates', 'yeni', 'form'], seviye: 'Başlangıç', aciklama: 'Haftada iki sakin ders ve iki yürüyüş. Bütün gün oturanlar için omurgayı açan hareketler.',
+      not: 'Hiçbir hareket ağrı vermemeli. Gerildiğini hissettiğin yerde dur, zorlama.',
+      gunler: [A('Pilates: Omurga', 25, 'Pilates Standing Roll Down', 'Pilates Cat Cow Stretch', 'Pilates Spine Stretch Forward', 'Pilates Spine Twist', 'Pilates Swan', 'Pilates Mermaid'), K(30, 'Tempolu Yürüyüş'), D(),
+        A('Pilates: Duruş', 25, 'Pilates Cat Cow Stretch', 'Pilates Bird Dog', 'Pilates Swimming', 'Pilates Toe Taps', 'Pilates Saw', 'Pilates Mermaid'), D(), K(40, 'Tempolu Yürüyüş'), D()] },
+    { id: 'pil-ver', ad: 'Pilates ve Yürüyüş: Kilo Verme', tur: ['pilates', 'ver'], hedef: 'cut', seviye: 'Başlangıç ve orta', aciklama: 'Üç gün pilates, üç gün tempolu yürüyüş. Yürüyüş kalori yaktırır, pilates vücudunu sıkılaştırır.',
+      not: 'Kilo vermeyi asıl belirleyen beslenmedir. Günlük kalori hedefini Kalori ekranından takip et.',
+      gunler: [A('Pilates: Karın', 30, 'Pilates Hundred', 'Pilates Roll Up', 'Pilates Single Leg Stretch', 'Pilates Double Leg Stretch', 'Pilates Toe Taps', 'Pilates Spine Stretch Forward'), K(40, 'Tempolu Yürüyüş'),
+        A('Pilates: Kalça ve Bacak', 30, 'Pilates Shoulder Bridge', 'Pilates Side Kick', 'Pilates Side Leg Lift', 'Pilates Clamshell', 'Pilates Donkey Kick', 'Pilates Fire Hydrant'), K(40, 'Tempolu Yürüyüş'),
+        A('Pilates: Bütün Vücut', 35, 'Pilates Hundred', 'Pilates Single Leg Circle', 'Pilates Single Leg Stretch', 'Pilates Bird Dog', 'Pilates Swimming', 'Pilates Shoulder Bridge', 'Pilates Mermaid'), K(50, 'Tempolu Yürüyüş'), D()] },
+    { id: 'pil-siki', ad: 'Pilates: Karın ve Kalça', tur: ['pilates', 'form'], seviye: 'Orta', aciklama: 'Haftada dört ders. İkisi karın, ikisi kalça ve bacak ağırlıklı.',
+      not: 'Hareketleri art arda, arada uzun durmadan yap. Bir ders ortalama 35 dakika sürer.',
+      gunler: [A('Pilates: Karın', 35, 'Pilates Hundred', 'Pilates Roll Up', 'Pilates Rolling Like a Ball', 'Pilates Single Leg Stretch', 'Pilates Double Leg Stretch', 'Pilates Scissors', 'Pilates Spine Stretch Forward'),
+        A('Pilates: Kalça ve Bacak', 35, 'Pilates Shoulder Bridge', 'Pilates Side Kick', 'Pilates Side Leg Lift', 'Pilates Clamshell', 'Pilates Donkey Kick', 'Pilates Fire Hydrant', 'Pilates Mermaid'), D(),
+        A('Pilates: Karın ve Bel', 35, 'Pilates Hundred', 'Pilates Double Leg Lower Lift', 'Pilates Single Leg Circle', 'Pilates Swan', 'Pilates Swimming', 'Pilates Saw', 'Pilates Spine Twist'),
+        A('Pilates: Kalça ve Denge', 35, 'Pilates Bird Dog', 'Pilates Shoulder Bridge', 'Pilates Thigh Stretch', 'Pilates Side Kick', 'Pilates Fire Hydrant', 'Pilates Leg Pull Front', 'Pilates Mermaid'), D(), D()] },
+    { id: 'pil-ileri', ad: 'Pilates İleri Seviye', tur: ['pilates', 'form'], seviye: 'İleri', aciklama: 'Haftada beş ders, zor hareketler ve akıcı geçişler. Düzenli pilates yapanlar için.',
+      not: 'Yeni başladıysan önce Pilates Başlangıç programını dört hafta uygula.',
+      gunler: [A('Pilates: Klasik Akış', 45, 'Pilates Hundred', 'Pilates Roll Up', 'Pilates Single Leg Circle', 'Pilates Rolling Like a Ball', 'Pilates Single Leg Stretch', 'Pilates Double Leg Stretch', 'Pilates Scissors', 'Pilates Double Leg Lower Lift', 'Pilates Spine Stretch Forward'),
+        A('Pilates: Kalça ve Bacak', 40, 'Pilates Shoulder Bridge', 'Pilates Side Kick', 'Pilates Side Leg Lift', 'Pilates Thigh Stretch', 'Pilates Donkey Kick', 'Pilates Fire Hydrant', 'Pilates Leg Pull Front'),
+        A('Pilates: Güçlü Karın', 40, 'Pilates Hundred', 'Pilates Teaser', 'Pilates Scissors', 'Pilates Double Leg Lower Lift', 'Pilates Roll Up', 'Pilates Saw', 'Pilates Spine Twist'), D(),
+        A('Pilates: Sırt ve Denge', 40, 'Pilates Swan', 'Pilates Swimming', 'Pilates Bird Dog', 'Pilates Leg Pull Front', 'Pilates Shoulder Bridge', 'Pilates Cat Cow Stretch', 'Pilates Mermaid'),
+        A('Pilates: Tam Ders', 50, 'Pilates Standing Roll Down', 'Pilates Hundred', 'Pilates Roll Up', 'Pilates Double Leg Stretch', 'Pilates Teaser', 'Pilates Side Kick', 'Pilates Swimming', 'Pilates Leg Pull Front', 'Pilates Mermaid'), D()] },
+    { id: 'pil-salon', ad: 'Salon ve Pilates', tur: ['pilates', 'form'], hedef: 'maintain', seviye: 'Başlangıç ve orta', aciklama: 'İki gün salonda ağırlık, iki gün pilates. Hem güçlenmek hem esnek kalmak isteyenler için.',
+      not: 'Pilates günlerini evde de yapabilirsin, yalnız yer minderi gerekir.',
+      gunler: [A('Salon: Bacak ve Kalça', 50, '45 Degree Leg Press', 'Barbell Hip Thrust', 'Seated Leg Curl', 'Cable Glute Kickback', 'Thigh Abductor', 'Machine Calf Raise'),
+        A('Pilates: Karın', 30, 'Pilates Hundred', 'Pilates Roll Up', 'Pilates Single Leg Stretch', 'Pilates Toe Taps', 'Pilates Spine Twist', 'Pilates Mermaid'), D(),
+        A('Salon: Üst Vücut', 50, 'Wide Grip Lat Pulldown', 'Machine Chest Press', 'Close Grip Seated Cable Row', 'Machine Shoulder Press', 'Dumbbell Lateral Raise', 'Triceps Pushdown'),
+        A('Pilates: Kalça ve Esneme', 30, 'Pilates Shoulder Bridge', 'Pilates Clamshell', 'Pilates Side Kick', 'Pilates Bird Dog', 'Pilates Swan', 'Pilates Cat Cow Stretch'), D(), D()] },
   ];
   const kopya = x => JSON.parse(JSON.stringify(x));
   const haftasi = p => [{ days: Object.fromEntries(p.gunler.map((g, j) => [(j + 1) % 7, kopya(g)])) }];
@@ -107,7 +140,8 @@ const HAZIR = (() => {
   const veri = () => k ? k.veri() : S;
   const ustte = f => { const ben = S; S = veri(); try { return f(); } finally { S = ben; } };
   const gunSayisi = (p, t) => p.gunler.filter(g => g.type === t).length;
-  const ozet = p => [`${gunSayisi(p, 'strength')} gün ağırlık`, gunSayisi(p, 'cardio') ? `${gunSayisi(p, 'cardio')} gün kardiyo` : '', p.seviye].filter(Boolean).join(' · ');
+  const pilGun = p => p.gunler.filter(pilatesMi).length;
+  const ozet = p => [gunSayisi(p, 'strength') - pilGun(p) ? `${gunSayisi(p, 'strength') - pilGun(p)} gün ağırlık` : '', pilGun(p) ? `${pilGun(p)} gün pilates` : '', gunSayisi(p, 'cardio') ? `${gunSayisi(p, 'cardio')} gün kardiyo` : '', p.seviye].filter(Boolean).join(' · ');
   const serit = p => `<div class="hserit" aria-hidden="true">${p.gunler.map((g, j) => `<i class="${g.type}">${DAY_SHORT[(j + 1) % 7]}</i>`).join('')}</div>`;
 
   function ac(kim) {
@@ -134,7 +168,7 @@ const HAZIR = (() => {
       <p class="muted small" style="margin:0 0 10px">${ozet(p)}</p><p style="margin:0 0 10px">${esc(p.aciklama)}</p>
       <p class="note" style="margin:0 0 14px">${esc(p.not)}</p>
       ${haftaKartlari(0, '', { weeks: haftasi(p) })}
-      <p class="muted small">Ağırlık hareketleri 3 set × 8 tekrar yapılır. Uyguladıktan sonra her günü değiştirebilirsin. Genel bir öneridir; sağlık sorunun, sakatlığın ya da hamileliğin varsa önce doktoruna danış.</p>
+      <p class="muted small">${setNotu(p.gunler)} Uyguladıktan sonra her günü değiştirebilirsin. Genel bir öneridir; sağlık sorunun, sakatlığın ya da hamileliğin varsa önce doktoruna danış.</p>
       ${farkli ? k ? '<p class="note" style="margin:0 0 12px">Üyenin kalori hedefi bununla değişmez. Üye hedefini Ayarlar’daki profilinden seçer.</p>'
         : `<label class="hkal"><input type="checkbox" id="hKalori" checked><span>Günlük kalori hedefimi de buna göre ayarla: <b>${fmt(kcal())} kcal</b></span></label>` : ''}
       <div class="pickfoot"><button class="btn block primary" data-act="huygula" ${su ? 'disabled' : ''}>${su ? 'Bu program kullanılıyor' : ilk ? 'Bu programı seç' : 'Bu programı uygula'}</button></div>`, liste, k ? 2 : 1);
