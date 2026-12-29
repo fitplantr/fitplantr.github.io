@@ -132,7 +132,7 @@ const UYE = (() => {
       $('#view').innerHTML = `${kapak}<div class="gkart"><h2>Bu telefonda eski bir program var</h2>
         <p class="muted">${gun ? `İçinde ${gun} günlük kayıt da var. ` : ''}${esc(oturum.uye.ad)} ${esc(oturum.uye.soyad)} hesabında ${r.veri ? 'şu anki program yerine bu kullanılsın mı?' : 'bu program kullanılsın mı?'}</p>
         <button class="btn block primary" data-act="ueski" data-v="1">Evet, bu telefondakini kullan</button>
-        <button class="btn block" style="margin-top:10px" data-act="ueski" data-v="">Hayır, ${r.veri ? 'hesabımdakini kullan' : 'hazır programla başla'}</button></div>`; return;
+        <button class="btn block" style="margin-top:10px" data-act="ueski" data-v="">Hayır, ${r.veri ? 'hesabımdakini kullan' : 'baştan başla'}</button></div>`; return;
     }
     hesaptakiyleBasla();
   }
@@ -257,7 +257,7 @@ const UYE = (() => {
     acik = false; clearTimeout(bekle); closeSheet(); sessionStorage.removeItem('cardio');
     // gönderilmemiş kayıt varsa telefonda kalsın; tekrar girince gönderilir
     if (!kaldi) { localStorage.removeItem(veriAnahtari()); localStorage.removeItem(esitAnahtari()); }
-    oturum = null; localStorage.removeItem(OTURUM); S = defaultState(); basligiAyarla();
+    oturum = null; localStorage.removeItem(OTURUM); S = defaultState(); BASLA.sifirla(); sessionStorage.removeItem('fitplan.tanit'); basligiAyarla();
     girisEkrani(); cagir('fp_cikis', { p_oturum: o.anahtar });
     // çıkış yapan üyeye bildirim gelmesin (sunucu da telefonu oturumla birlikte siler)
     navigator.serviceWorker?.getRegistration().then(r => r?.pushManager?.getSubscription()).then(s => s?.unsubscribe()).catch(() => {});
@@ -369,7 +369,7 @@ const UYE = (() => {
     const eski = dizi(d.gecmis).filter(g => gun.test(nes(g).son) && gun.test(g.rotStart) && dizi(g.weeks).length).slice(-12);
     if (eski.length) c.gecmis = eski.map(g => ({ son: g.son, weeks: haftalar(g.weeks), rotStart: g.rotStart }));
     if (gun.test(d.rotStart)) c.rotStart = d.rotStart;
-    for (const [k, l] of Object.entries(nes(d.log))) if (gun.test(k) && l && typeof l === 'object') c.log[k] = { status: ['done', 'missed'].includes(l.status) ? l.status : null, cardioMin: num(l.cardioMin), burned: bos(l.burned), minutes: bos(l.minutes), food: dizi(l.food).slice(0, 200).map(f => ({ n: yazi(nes(f).n, 120), kcal: num(nes(f).kcal), p: num(nes(f).p), c: num(nes(f).c), o: yazi(nes(f).o, 1) })) };
+    for (const [k, l] of Object.entries(nes(d.log))) if (gun.test(k) && l && typeof l === 'object') c.log[k] = { status: ['done', 'missed'].includes(l.status) ? l.status : null, cardioMin: num(l.cardioMin), burned: bos(l.burned), minutes: bos(l.minutes), food: dizi(l.food).slice(0, 200).map(f => ({ n: yazi(nes(f).n, 120), kcal: num(nes(f).kcal), p: num(nes(f).p), c: num(nes(f).c), o: yazi(nes(f).o, 1) })), adim: num(l.adim), eg: dizi(l.eg).slice(0, 50).map(e => ({ t: yazi(nes(e).t, 20), n: yazi(nes(e).n, 40), dk: num(nes(e).dk), z: [0, 1, 2].includes(nes(e).z) ? e.z : 1, kcal: num(nes(e).kcal) })) };
     return hazirla(c);
   }
   let bak = null; // { u, d, ham (programın sunucudaki hali), acmamis, zaman, hazirProfil, hazirProgram, sekme, hafta, geri }
@@ -437,20 +437,21 @@ const UYE = (() => {
   const kutu = (renk, deger, birim, etiket) => `<div class="stat" style="--c:${renk}"><div class="v">${deger}${birim ? ` <small>${birim}</small>` : ''}</div><div class="l">${etiket}</div></div>`;
   function detayOzet() {
     const p = S.profile, d = donem(), r = d.r;
-    const aktivite = { 1.2: 'Hareketsiz', 1.375: 'Hafif aktif', 1.55: 'Orta aktif', 1.725: 'Çok aktif', 1.9: 'Ağır iş ve spor' }[p.activity] || 'Belirtilmemiş';
+    const aktivite = { 1.2: 'Çoğunlukla oturuyor', 1.375: 'Ara sıra hareketli', 1.55: 'Günün çoğunda ayakta', 1.725: 'Bedenen çalışıyor', 1.9: 'Çok ağır bedensel iş' }[p.activity] || 'Belirtilmemiş';
     return `<h3>Vücut değerleri</h3>${bak.hazirProfil ? '<p class="note" style="margin:0 0 10px">Üye profilini henüz doldurmamış. Aşağıdakiler uygulamanın hazır değerleri.</p>' : ''}
       <div class="grid3" style="margin-bottom:10px">${kutu('var(--brand)', fmt1(p.weight), 'kg', 'Kilo')}${kutu('#2456f5', fmt(p.height), 'cm', 'Boy')}${kutu('#7c2fe0', fmt(p.age), '', 'Yaş')}</div>
-      <div class="ubilgi" style="margin-bottom:20px"><span>Cinsiyet</span><b>${p.sex === 'f' ? 'Kadın' : 'Erkek'}</b><span>Hedef</span><b>${{ cut: 'Yağ yakmak', maintain: 'Kilosunu korumak', bulk: 'Kas kazanmak' }[p.goal]}</b><span>Aktivite</span><b>${aktivite}</b><span>Günlük kalori hedefi</span><b>${fmt(targetKcal())} kcal</b></div>
+      <div class="ubilgi" style="margin-bottom:20px"><span>Cinsiyet</span><b>${p.sex === 'f' ? 'Kadın' : 'Erkek'}</b><span>Hedef</span><b>${{ cut: 'Yağ yakmak', maintain: 'Kilosunu korumak', bulk: 'Kas kazanmak' }[p.goal]}</b><span>Günlük yaşam</span><b>${aktivite}</b><span>Günlük kalori hedefi</span><b>${fmt(targetKcal())} kcal</b></div>
       <h3>Antrenmana devam</h3>${donemSecimi(d)}
       <div class="grid2" style="margin-bottom:12px">${kutu('var(--brand)', `${r.rate}<small>%</small>`, '', `Devam oranı, ${r.done}/${r.planned} gün`)}${kutu('#7c2fe0', streak(), 'antrenman', 'Aralıksız seri')}
-        ${kutu('var(--ok)', `${r.strength} <small>ağırlık</small> ${r.cardio} <small>kardiyo</small>`, '', 'Yapılan antrenman')}${kutu('var(--bad)', r.missed, '', `Gidilmeyen${r.unmarked ? `, ${r.unmarked} işaretsiz` : ''}`)}</div>
+        ${kutu('var(--ok)', `${r.strength} <small>ağırlık</small> ${r.cardio} <small>kardiyo</small>`, '', 'Yapılan antrenman')}${kutu('var(--bad)', r.missed, '', `Gidilmeyen${r.unmarked ? `, ${r.unmarked} işaretsiz` : ''}`)}
+        ${kutu('#c2410c', `${r.eg} <small>kez</small> ${fmt(r.egDk)} <small>dk</small>`, '', 'Eklediği egzersiz')}${kutu('#08804f', r.adimGun ? fmt(r.adim / r.adimGun) : 0, '', 'Günlük ort. adım')}</div>
       ${attendanceStrip(d.gunler, 'ugun')}
       <div class="legend"><span><i style="background:var(--ok)"></i>Gitti</span><span><i style="background:var(--bad)"></i>Gitmedi</span><span><i style="background:var(--soft);border-radius:50%;width:7px;height:7px"></i>Antrenman günü</span></div>
       <p class="muted small" style="margin:10px 0 0">Ayrıntı için güne dokun. ${bak.zaman ? `Son kayıt: ${fmtDate(new Date(bak.zaman))} ${pad(new Date(bak.zaman).getHours())}.${pad(new Date(bak.zaman).getMinutes())}` : ''}</p>`;
   }
   function detayProgram() {
     const n = S.weeks.length, cur = weekIdx(new Date()), w = bak.hafta ?? cur;
-    return `${bak.acmamis ? '<p class="note" style="margin:0 0 12px">Üye uygulamayı henüz açmamış. Programını şimdiden hazırlayabilirsin; ilk girişinde bunu görür.</p>' : bak.hazirProgram ? '<p class="note" style="margin:0 0 12px">Üye uygulamanın hazır programını kullanıyor, değişiklik yapmamış.</p>' : ''}
+    return `${bak.acmamis ? '<p class="note" style="margin:0 0 12px">Üye uygulamayı henüz açmamış. Programını şimdiden hazırlayabilirsin; ilk girişinde bunu görür.</p>' : bak.hazirProgram ? '<p class="note" style="margin:0 0 12px">Üyenin henüz programı yok. Hazır bir program seçebilir ya da günleri tek tek hazırlayabilirsin.</p>' : ''}
       ${n > 1 ? `<div class="wtabs" style="margin-bottom:12px">${S.weeks.map((_, i) => `<button class="${i === w ? 'on' : ''}" aria-pressed="${i === w}" data-act="uhafta" data-w="${i}">${weekName(i)}${i === cur ? '<i>bu hafta</i>' : ''}</button>`).join('')}</div>` : ''}
       <button class="btn block primary" style="margin-bottom:10px" data-act="uhazir">Hazır program seç</button>
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:14px">${w === cur ? '' : `<button class="btn sm primary" data-act="uhaftasimdi">${weekName(w)} bu hafta olsun</button>`}<button class="btn sm" data-act="uhaftaek">${n > 1 ? 'Bu haftayı kopyala' : '+ Hafta ekle'}</button>${n > 1 ? '<button class="btn sm danger" data-act="uhaftasil">Haftayı sil</button>' : ''}</div>
@@ -462,7 +463,7 @@ const UYE = (() => {
     return donemSecimi(d) + (g.length ? `<div class="grid2" style="margin-bottom:10px">${kutu('#2456f5', fmt(ort(intakeFor)), 'kcal', `Günlük ortalama, hedef ${fmt(targetKcal())}`)}${kutu('var(--ok)', g.length, 'gün', 'Yemek kaydı girilen')}</div>
       <div class="grid2" style="margin-bottom:16px">${macroBox('Protein (ort.)', ort(proteinFor), proteinTarget(), '#a3216f')}${macroBox('Karbonhidrat (ort.)', ort(carbFor), carbTarget(), '#b45309')}</div>
       <h3>Alınan ve yakılan kalori</h3>${chartKcal(d.gunler)}
-      <div class="legend" style="margin-bottom:18px"><span><i style="background:#2456f5"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div>
+      <div class="legend" style="margin-bottom:18px"><span><i style="background:#2456f5"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan (bazal dahil)</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div>
       <h3>Günler</h3>${g.reverse().map(x => `<button class="ugun" data-act="ugun" data-k="${x.k}"><span class="grow"><b>${DAY_NAMES[x.d.getDay()]}, ${fmtDate(x.d)}</b><small>${S.log[x.k].food.length} kayıt, ${fmt(proteinFor(x.k))} g protein</small></span><strong>${fmt(x.intake)} kcal</strong></button>`).join('')}` : bos);
   }
   function detayGun(k) {
@@ -470,8 +471,10 @@ const UYE = (() => {
       const d = fromKey(k), p = planFor(d), l = S.log[k] || {}, y = l.food || [], gitti = l.status === 'done';
       return `<div class="grab"></div><p class="muted small" style="margin:0">${esc(bak.u.ad)} ${esc(bak.u.soyad)}</p><h2 style="margin:0 0 2px">${DAY_NAMES[d.getDay()]}, ${fmtDate(d)}</h2><div style="color:${colorFor(d)};font-weight:700;margin-bottom:14px">${esc(p.title)}</div>
         <div class="ubilgi" style="margin-bottom:16px"><span>Antrenman</span><b>${gitti ? 'Gitti' : l.status === 'missed' ? 'Gitmedi' : k > todayKey() ? 'Henüz gelmedi' : p.type === 'rest' ? 'Dinlenme günü' : 'İşaretlenmemiş'}</b>
-          ${gitti ? `<span>Süre</span><b>${fmt(minutesFor(k))} dakika${l.minutes || l.cardioMin ? '' : ' (plana göre)'}</b><span>Yakılan</span><b>${fmt(burnedFor(k))} kcal${l.burned == null ? ' (tahmini)' : ''}</b>` : ''}
+          ${gitti ? `<span>Süre</span><b>${fmt(minutesFor(k))} dakika${l.minutes || l.cardioMin ? '' : ' (plana göre)'}</b><span>Antrenmanda yakılan</span><b>${fmt(antrenmanKcal(k))} kcal${l.burned == null ? ' (tahmini)' : ''}</b>` : ''}
+          ${l.adim ? `<span>Adım</span><b>${fmt(l.adim)}</b>` : ''}${k <= todayKey() ? `<span>Toplam yakılan</span><b>${fmt(EGZ.toplam(k))} kcal (bazal dahil)</b>` : ''}
           <span>Alınan</span><b>${y.length ? `${fmt(intakeFor(k))} kcal` : 'Kayıt yok'}</b></div>
+        ${EGZ.ozet(k, true)}
         ${y.length ? `<h3>Yedikleri</h3>${y.map(f => `<div class="li"><div class="grow" style="font-weight:600;overflow-wrap:anywhere">${esc(f.n)}<div class="muted small" style="font-weight:400">${BESIN.ogunAdi(f.o) ? `${BESIN.ogunAdi(f.o)}, ` : ""}${fmt1(f.p)} g protein, ${fmt1(f.c)} g karbonhidrat</div></div><b>${fmt(f.kcal)} kcal</b></div>`).join('')}` : ''}
         <button class="btn block" style="margin-top:14px" data-act="ugeri">‹ Üyeye dön</button>`;
     });

@@ -362,7 +362,32 @@ body.kilitli{background:none;padding-bottom:0}
 .yr.eklendi .yarti{background:var(--ok);color:#fff}
 .yadet{display:grid;grid-template-columns:60px 1fr 60px;gap:10px;margin-bottom:14px}.yadet .btn{font-size:26px;min-height:60px;padding:0}
 .yadet label{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--bg);border-radius:14px;font-weight:700;color:var(--muted);padding:0 10px;min-width:0}
-.yadet input{width:92px;border:0;background:none;text-align:right;font-size:26px;font-weight:850;padding:8px 0;outline:0}.yadet label:focus-within{outline:2px solid var(--brand)}
+.yadet input{color:var(--text);width:92px;border:0;background:none;text-align:right;font-size:26px;font-weight:850;padding:8px 0;outline:0}.yadet label:focus-within{outline:2px solid var(--brand)}
 .ykutu{display:grid;grid-template-columns:1.15fr 1fr 1fr 1fr;gap:8px;margin-bottom:14px}.ykutu div{border-radius:14px;padding:11px 4px;text-align:center;background:color-mix(in srgb,var(--c,var(--brand)) 10%,white)}
 .ykutu b{display:block;font-size:17px;font-weight:850;letter-spacing:-.02em;color:color-mix(in srgb,var(--c,var(--brand)) 85%,black);font-variant-numeric:tabular-nums}.ykutu span{font-size:12.5px;font-weight:650;color:var(--muted)}
 .toast{width:max-content}body:has(.sheet.open) .toast{bottom:calc(14px + env(safe-area-inset-bottom))}
+
+/* yakılan kalori, egzersiz ve adım */
+.canli{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--ok)}.canli::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);animation:canli 2s ease-in-out infinite}@keyframes canli{50%{opacity:.25}}
+.yaksayi{font-size:17px;font-weight:700;color:var(--muted);margin:4px 0 2px}.yaksayi b{font-size:42px;font-weight:850;letter-spacing:-.04em;line-height:1.1;color:var(--text);font-variant-numeric:tabular-nums}
+.egliste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:12px}
+.egtur{min-height:72px;border:0;border-radius:16px;padding:12px 13px;text-align:left;color:var(--text);background:color-mix(in srgb,var(--c) 10%,white);transition:transform .12s}.egtur:active{transform:scale(.97)}
+.egtur b{display:block;font-size:15px;font-weight:750;line-height:1.25}.egtur small{display:block;margin-top:3px;font-size:12.5px;color:var(--muted);line-height:1.35}
+.egkcal{text-align:center;font-size:17px;font-weight:700;color:var(--muted);background:color-mix(in srgb,var(--c) 9%,white);border-radius:18px;padding:16px;margin-bottom:8px}.egkcal b{font-size:40px;font-weight:850;letter-spacing:-.04em;color:color-mix(in srgb,var(--c) 85%,black);font-variant-numeric:tabular-nums}.egkcal small{display:block;font-size:13px;font-weight:600}
+.kutla{text-align:center;padding:10px 6px 18px}.kutla h1,.kutla h2{font-size:28px;font-weight:850;letter-spacing:-.035em;margin:14px 0 6px}.kutla p{margin:0;font-size:16px;color:var(--muted)}
+.ksimge{display:inline-grid;place-items:center;width:84px;height:84px;border-radius:28px;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 14px 30px -12px var(--brand);animation:kutla .55s cubic-bezier(.2,.8,.2,1)}
+.ksimge svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}@keyframes kutla{0%{transform:scale(.5) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
+#sayacEkran{position:fixed;inset:0;z-index:60;background:#0b0910;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px calc(28px + env(safe-area-inset-bottom));text-align:center}
+#sayacEkran p{margin:0;color:#b9b4c7;font-weight:650}#sayacEkran>b{font-size:92px;font-weight:850;letter-spacing:-.05em;line-height:1.05;font-variant-numeric:tabular-nums}#sayacEkran>span{font-size:18px;color:#b9b4c7}#syAlt{margin:14px 0 0;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+#sayacEkran .syNot{margin:auto 0 18px;font-size:14px;max-width:32ch}#sayacEkran .btn{width:100%;max-width:420px;min-height:56px;background:#fff;color:var(--ink);border-color:#fff}#sayacEkran>p:first-child{margin-top:auto}
+
+/* yeni üyenin adım adım kurulumu */
+.kurulumda .tabs,.kurulumda .hbtn #btnSettings{display:none}body.kurulumda{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.tanit h1{font-size:30px;font-weight:850;letter-spacing:-.04em;line-height:1.1;margin:22px 0 6px;text-wrap:balance}.tanit h1+p{margin:0 0 18px;color:var(--muted);font-size:15.5px}.tanit h2{font-size:17px;margin:24px 0 10px}
+.tust{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin-bottom:10px}.tcubuk{display:flex;gap:6px}.tcubuk i{flex:1;height:7px;border-radius:9px;background:#dcdce8}.tcubuk .on{background:linear-gradient(100deg,var(--brand),var(--brand2))}
+.tsec{display:grid;gap:10px}.tsec.iki{grid-template-columns:1fr 1fr}.tsec.bes{grid-template-columns:repeat(5,1fr)}
+.tsec button{min-height:60px;border:2px solid transparent;border-radius:18px;padding:12px 16px;text-align:left;background:var(--card);color:var(--text);box-shadow:var(--shadow);transition:transform .12s,border-color .15s}.tsec button:active{transform:scale(.98)}
+.tsec b{display:block;font-size:16.5px;font-weight:750}.tsec small{display:block;font-size:13.5px;color:var(--muted);margin-top:2px}.tsec .on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,white)}.tsec .on b{color:color-mix(in srgb,var(--brand) 88%,black)}
+.tsec.iki button,.tsec.bes button{text-align:center}.tsec.bes button{padding:12px 4px}.thata{color:var(--bad);font-weight:700;font-size:14.5px;margin:14px 0 0;min-height:22px}.tdevam{min-height:56px;font-size:16.5px;margin-top:6px}
+.tanit .grid3 label.f{margin:0}.tanit .grid3 input{font-size:20px;font-weight:700;text-align:center;padding:14px 6px}
+.hero .btn{position:relative;z-index:1;background:rgba(255,255,255,.95);border-color:transparent;padding:10px 8px;font-size:14px}

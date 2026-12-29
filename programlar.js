@@ -61,8 +61,22 @@ const HAZIR = (() => {
         A('Üst Vücut', 55, 'Machine Chest Press', 'Wide Grip Lat Pulldown', 'Machine Shoulder Press', 'Close Grip Seated Cable Row', 'Dumbbell Lateral Raise', 'Triceps Pushdown', 'Cable Biceps Curl'), D(),
         A('Kalça ve Ön Bacak', 60, '45 Degree Leg Press', 'Dumbbell Sumo Squat', 'Leg Extension', 'Glute Bridge', 'Thigh Adductor', 'Machine Calf Raise'), D(),
         A('Full Body', 55, 'Goblet Squat', 'Dumbbell Romanian Deadlift', 'Incline Dumbbell Press', 'Chest Supported Machine Row', 'Cable Glute Kickback', 'Crunches'), D()] },
-    { id: 'bolgesel', ad: 'Bölgesel Program', tur: ['form'], hedef: 'maintain', seviye: 'Orta', aciklama: 'FitPlan’ın başlangıçtaki programı. Her gün ayrı bölge çalışır, aralarda kardiyo vardır.',
-      not: 'Kardiyo günlerinde konuşabileceğin bir tempoda kal.', gunler: [1, 2, 3, 4, 5, 6, 0].map(i => DEFAULT_PROGRAM[i]) },
+    { id: 'bes-bolge', ad: 'Beş Günde Beş Bölge', tur: ['form', 'al'], seviye: 'Orta ve ileri', aciklama: 'Her gün bir bölgeye odaklanır. Haftada beş gün salona gidebilenler için.',
+      not: 'Bir bölge hâlâ ağrıyorsa o günü bir gün sonraya kaydır.',
+      gunler: [A('Göğüs', 55, 'Bench Press: Barbell', 'Incline Dumbbell Press', 'Machine Fly (Pec Deck)', 'Low To High Cable Fly', 'Push Up: Body Weight'),
+        A('Sırt', 55, 'Wide Grip Lat Pulldown', 'T-Bar Rows', 'Close Grip Seated Cable Row', 'Straight Arm Cable Pulldown', 'Hyperextensions'),
+        A('Bacak', 60, 'Barbell Squat', 'Romanian Dead Lift', 'Leg Extension', 'Seated Leg Curl', 'Machine Calf Raise'),
+        A('Omuz ve Karın', 50, 'Seated Dumbbell Shoulder Press', 'Dumbbell Lateral Raise', 'Reverse Pec Deck Fly', 'Hanging Leg Raise', 'Plank'),
+        A('Kol', 50, 'Biceps Curl: Barbell', 'Triceps Pushdown', 'Biceps Curl: Dumbbell (Hammer)', 'Overhead Cable Triceps Extension', 'Cable Biceps Curl'), D(), D()] },
+    { id: 'ev-aletsiz', ad: 'Evde Aletsiz Başlangıç', tur: ['ev', 'yeni', 'form'], seviye: 'Başlangıç', aciklama: 'Hiçbir alet gerekmez. Üç kısa antrenman ve bir yürüyüş, yer minderi yeterli.',
+      not: 'Hareketleri yavaş ve kontrollü yap. Zorlanırsan tekrar sayısını azalt.',
+      gunler: [A('Bütün Vücut A', 30, 'Bodyweight Squat', 'Knee Push Up', 'Glute Bridge', 'Dead Bug', 'Plank'), D(),
+        A('Bütün Vücut B', 30, 'Side Lunge', 'Knee Push Up', 'Glute Bridge', 'Crunches', 'Side Plank'), K(30, 'Tempolu Yürüyüş'),
+        A('Bütün Vücut C', 30, 'Bodyweight Squat', 'Bench Dips', 'Side Lunge', 'Bent Knee Hip Raise', 'Plank'), D(), D()] },
+    { id: 'ev-yag', ad: 'Evde Yağ Yakma', tur: ['ev', 'ver'], hedef: 'cut', seviye: 'Başlangıç ve orta', aciklama: 'Aletsiz ve tempolu. Dört gün evde antrenman, bir gün uzun yürüyüş.',
+      not: 'Hareketler arasında kısa dinlen, nabzın yüksek kalsın.',
+      gunler: [A('Tempolu Bütün Vücut', 35, 'Jumping Jack', 'Bodyweight Squat', 'Knee Push Up', 'Mountain Climber', 'Crunches'), A('Kalça ve Karın', 35, 'Glute Bridge', 'Side Lunge', 'Flutter Kick', 'Russian Twist', 'Plank'), D(),
+        A('Tempolu Bacak', 35, 'Jumping Jack', 'Bodyweight Squat', 'Side Lunge', 'Glute Bridge', 'Mountain Climber'), A('Üst Vücut ve Karın', 35, 'Knee Push Up', 'Bench Dips', 'Mountain Climber', 'Bent Knee Hip Raise', 'Side Plank'), K(45, 'Tempolu Yürüyüş'), D()] },
     { id: 'ev-dambil', ad: 'Evde Dambılla', tur: ['ev', 'yeni'], seviye: 'Başlangıç', aciklama: 'Bir çift dambıl yeter. Üç gün bütün vücut, iki gün tempolu yürüyüş.',
       not: 'Dambılın hafif geliyorsa hareketi yavaşlat, inerken üçe kadar say.',
       gunler: [A('Full Body A', 40, 'Goblet Squat', 'Knee Push Up', 'Bent Over Dumbbell Row', 'Glute Bridge', 'Dumbbell Lateral Raise', 'Crunches'), K(30, 'Tempolu Yürüyüş'),
@@ -89,7 +103,7 @@ const HAZIR = (() => {
   /* ---------- ekranlar ----------
      k: { kisi, veri, uygula(f), geri } yönetici bir üye için açtıysa; yoksa üye kendi programını seçiyordur.
      veri: üyenin kayıtları (yalnız okunur). uygula: f'yi üyenin kayıtları üzerinde çalıştırıp sunucuya yazar. */
-  let k = null, tur = 'hepsi', secili = null;
+  let k = null, tur = 'hepsi', secili = null, ilk = null; // ilk: yeni üyenin kurulumunda seçilen programı alan işlev (basla.js)
   const veri = () => k ? k.veri() : S;
   const ustte = f => { const ben = S; S = veri(); try { return f(); } finally { S = ben; } };
   const gunSayisi = (p, t) => p.gunler.filter(g => g.type === t).length;
@@ -97,20 +111,23 @@ const HAZIR = (() => {
   const serit = p => `<div class="hserit" aria-hidden="true">${p.gunler.map((g, j) => `<i class="${g.type}">${DAY_SHORT[(j + 1) % 7]}</i>`).join('')}</div>`;
 
   function ac(kim) {
-    k = kim || null; const g = veri().profile.goal;
+    ilk = null; k = kim || null; const g = veri().profile.goal;
     tur = g === 'cut' ? 'ver' : g === 'bulk' ? 'al' : 'hepsi'; liste();
   }
+  // kurulumdan açılır: id verilirse o programın ayrıntısı, verilmezse bütün liste
+  function incele(id, f) { ac(); ilk = f; if (id) detay(id); else { tur = 'hepsi'; liste(); } }
+  const kartCiz = (p, etiket = '', islem = 'hsec') => `<button class="hkart" style="--c:${renk(p)}" data-act="${islem}" data-id="${p.id}">
+        <span class="hbas"><b>${esc(p.ad)}</b>${etiket ? `<em>${etiket}</em>` : ''}</span><small>${ozet(p)}</small><span class="hac">${esc(p.aciklama)}</span>${serit(p)}</button>`;
   function liste() {
     const su = suanki(veri().weeks), on = ustte(onceki);
     openSheet(`<div class="grab"></div>${k ? `<p class="muted small" style="margin:0">${esc(k.kisi)}</p>` : ''}
       <div class="row between" style="margin-bottom:12px"><h2 style="margin:0">Hazır programlar</h2><button class="btn sm" data-act="${k ? 'ugeri' : 'close'}">${k ? '‹ Geri' : 'Kapat'}</button></div>
       <div class="chips" style="margin-bottom:14px">${TURLER.map(([id, ad, c]) => `<button class="chip ${tur === id ? 'on' : ''}" style="--c:${c}" aria-pressed="${tur === id}" data-act="htur" data-v="${id}">${ad}</button>`).join('')}</div>
-      ${on ? `<button class="btn block" style="margin-bottom:12px" data-act="honceki">Önceki programa dön</button>` : ''}
-      <div class="hliste">${LISTE.filter(p => tur === 'hepsi' || p.tur.includes(tur)).map(p => `<button class="hkart" style="--c:${renk(p)}" data-act="hsec" data-id="${p.id}">
-        <span class="hbas"><b>${esc(p.ad)}</b>${su === p ? '<em>Kullanılıyor</em>' : ''}</span><small>${ozet(p)}</small><span class="hac">${esc(p.aciklama)}</span>${serit(p)}</button>`).join('')}</div>`, k?.geri);
+      ${on && !ilk ? `<button class="btn block" style="margin-bottom:12px" data-act="honceki">Önceki programa dön</button>` : ''}
+      <div class="hliste">${LISTE.filter(p => tur === 'hepsi' || p.tur.includes(tur)).map(p => kartCiz(p, su === p && !ilk ? 'Kullanılıyor' : '')).join('')}</div>`, k?.geri);
   }
   function detay(id) {
-    const p = secili = LISTE.find(x => x.id === id), v = veri(), su = suanki(v.weeks) === p, farkli = p.hedef && v.profile.goal !== p.hedef;
+    const p = secili = LISTE.find(x => x.id === id), v = veri(), su = suanki(v.weeks) === p && !ilk, farkli = !ilk && p.hedef && v.profile.goal !== p.hedef;
     const kcal = () => ustte(() => { const eski = S.profile; S.profile = { ...eski, goal: p.hedef }; try { return targetKcal(); } finally { S.profile = eski; } });
     openSheet(`<div class="grab"></div>${k ? `<p class="muted small" style="margin:0">${esc(k.kisi)}</p>` : ''}
       <div class="row between" style="margin-bottom:4px"><h2 style="margin:0">${esc(p.ad)}</h2><button class="btn sm" data-act="hliste">‹ Geri</button></div>
@@ -120,7 +137,7 @@ const HAZIR = (() => {
       <p class="muted small">Ağırlık hareketleri 3 set × 8 tekrar yapılır. Uyguladıktan sonra her günü değiştirebilirsin. Genel bir öneridir; sağlık sorunun, sakatlığın ya da hamileliğin varsa önce doktoruna danış.</p>
       ${farkli ? k ? '<p class="note" style="margin:0 0 12px">Üyenin kalori hedefi bununla değişmez. Üye hedefini Ayarlar’daki profilinden seçer.</p>'
         : `<label class="hkal"><input type="checkbox" id="hKalori" checked><span>Günlük kalori hedefimi de buna göre ayarla: <b>${fmt(kcal())} kcal</b></span></label>` : ''}
-      <div class="pickfoot"><button class="btn block primary" data-act="huygula" ${su ? 'disabled' : ''}>${su ? 'Bu program kullanılıyor' : 'Bu programı uygula'}</button></div>`, liste, k ? 2 : 1);
+      <div class="pickfoot"><button class="btn block primary" data-act="huygula" ${su ? 'disabled' : ''}>${su ? 'Bu program kullanılıyor' : ilk ? 'Bu programı seç' : 'Bu programı uygula'}</button></div>`, liste, k ? 2 : 1);
   }
   async function uygula(t, f, ad) {
     if (!confirm(`${ad} uygulansın mı? ${k ? 'Üyenin şu anki' : 'Şu anki'} programının yerine geçer. Geçmiş kayıtlar silinmez.`)) return;
@@ -136,10 +153,10 @@ const HAZIR = (() => {
       case 'htur': tur = t.dataset.v; liste(); return true;
       case 'hsec': detay(t.dataset.id); return true;
       case 'hliste': liste(); return true;
-      case 'huygula': { const p = secili, kal = !k && $('#hKalori')?.checked; uygula(t, () => { gec(haftasi(p)); if (kal) S.profile = { ...S.profile, goal: p.hedef }; }, `“${p.ad}”`); return true; }
+      case 'huygula': if (ilk) { const f = ilk; ilk = null; f(secili); return true; } else { const p = secili, kal = !k && $('#hKalori')?.checked; uygula(t, () => { gec(haftasi(p)); if (kal) S.profile = { ...S.profile, goal: p.hedef }; }, `“${p.ad}”`); return true; }
       case 'honceki': { const o = ustte(onceki); uygula(t, () => gec(o.weeks, o.rotStart), 'Önceki program'); return true; }
     }
     return false;
   }
-  return { LISTE, ac, gec, tikla, haftasi, suanki };
+  return { LISTE, ac, gec, tikla, haftasi, suanki, incele, kartCiz };
 })();
