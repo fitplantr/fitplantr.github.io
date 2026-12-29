@@ -125,7 +125,7 @@ const EGZ = (() => {
       <h3>Tempon nasıldı?</h3>
       <div class="seg" id="egTempo">${TEMPO.map((ad, z) => `<button class="${z === sec.z ? 'on' : ''}" aria-pressed="${z === sec.z}" data-act="egtempo" data-z="${z}">${ad}</button>`).join('')}</div>
       <div class="egkcal" style="--c:${t.renk}"><b id="egKcal">${fmt(secKcal())}</b> kcal<small id="egNot"></small></div>
-      <details class="elle" ${sec.elle ? 'open' : ''}><summary>Saatin kalori gösterdiyse onu yaz</summary><label class="f">Saatteki aktif kalori<input id="egElle" inputmode="numeric" value="${esc(sec.elle ?? '')}" placeholder="Boş bırakırsan tahmin kullanılır"></label></details>
+      <details class="elle" ${sec.elle ? 'open' : ''}><summary>Saatin kalori gösterdiyse onu yaz</summary><label class="f">Saatteki aktif kalori<input id="egElle" data-onay="egkaydet" enterkeyhint="done" inputmode="numeric" value="${esc(sec.elle ?? '')}" placeholder="Boş bırakırsan tahmin kullanılır"></label></details>
       <div class="pickfoot"><button class="btn block primary" data-act="egkaydet">${yeni ? 'Kaydet' : 'Değişikliği kaydet'}</button>${yeni ? '' : `<button class="btn block ghost" style="margin-top:6px;color:var(--bad)" data-act="egsil" data-k="${gun}" data-i="${sec.i}">Bu kaydı sil</button>`}</div>`, yeni ? () => ac(gun) : null);
     $('#egDk').addEventListener('input', e => { sec.dk = Math.min(1440, num(e.target.value)); yenile(); });
     $('#egElle').addEventListener('input', e => { sec.elle = e.target.value.trim(); yenile(); });
@@ -185,7 +185,7 @@ const EGZ = (() => {
     gun = k || todayKey(); const n = adim(gun), bugun = gun === todayKey();
     openSheet(`<div class="grab"></div><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Adımların</h2><button class="btn sm" data-act="close">Kapat</button></div>
       <p class="muted small" style="margin:0 0 12px">Telefonunun Sağlık ya da Google Fit ekranındaki ${bugun ? 'bugünkü' : 'o günkü'} toplam adımı yaz.</p>
-      <label class="f">Toplam adım<input id="adimSayi" inputmode="numeric" value="${n || ''}" placeholder="Örneğin 6500"></label>
+      <label class="f">Toplam adım<input id="adimSayi" data-onay="adimkaydet" enterkeyhint="done" inputmode="numeric" value="${n || ''}" placeholder="Örneğin 6500"></label>
       <p class="note" id="adimNot" style="margin:0 0 12px"></p>
       <label class="f">Günlük adım hedefin<select id="adimHedef">${[4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000].map(h => `<option value="${h}" ${h === adimHedef() ? 'selected' : ''}>${fmt(h)} adım</option>`).join('')}</select></label>
       <button class="btn block primary" data-act="adimkaydet">Kaydet</button>

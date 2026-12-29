@@ -97,8 +97,23 @@ const typeName = t => t === 'strength' ? 'Ağırlık' : t === 'cardio' ? 'Kardiy
 // pilates günü kayıtta ağırlık günüyle aynı türdür; hareketlerinin hepsi pilatesse öyle adlandırılır
 const pilatesMi = p => p.type === 'strength' && p.exercises.length > 0 && p.exercises.every(e => ANIM.find(e.name)?.group === 'Pilates');
 const gunAdi = p => pilatesMi(p) ? 'Pilates' : typeName(p.type);
-const setMetni = p => pilatesMi(p) ? '10 yavaş tekrar, 2 tur' : '3 set × 8 tekrar';
-const setNotu = l => { const g = l.filter(p => p.type === 'strength'), n = g.filter(pilatesMi).length; return [n < g.length ? 'Ağırlık hareketleri 3 set × 8 tekrar yapılır, her hareketin son setinde zorlanana kadar devam et.' : '', n ? `Pilates hareketlerini sırayla 10 yavaş tekrar yap${g.some(p => p.exercises.some(e => e.name === 'Pilates Hundred')) ? ' (Yüzler’de 100’e kadar say)' : ''}, kısa bir moladan sonra baştan bir tur daha dön.` : ''].filter(Boolean).join(' '); };
+// ---------- set ve tekrar ----------
+// Hareketin kaydında `o` varsa sayıları üye ya da yönetici seçmiştir; yoksa hareketin türüne göre önerilen kullanılır.
+const SURELI = new Set(['Plank', 'Side Plank', 'Jump Rope', 'Jumping Jack', 'Mountain Climber']); // tekrarla değil saniyeyle yapılanlar
+function onerilen(ad) {
+  const d = ANIM.find(ad), pil = d?.group === 'Pilates', sn = SURELI.has(d?.en);
+  return { s: pil ? 2 : 3, r: d?.en === 'Pilates Hundred' ? 100 : sn ? 30 : pil ? 10 : 8, sAd: pil ? 'tur' : 'set', rAd: sn ? 'sn' : 'tekrar' };
+}
+const setBilgi = e => ({ ...onerilen(e.name), ...(e.o ? { s: num(e.sets), r: num(e.reps) } : {}) });
+const setYaz = e => { const b = setBilgi(e); return `${b.s} ${b.sAd} × ${b.r} ${b.rAd}`; };
+function setKoy(e, s, r) { const b = onerilen(e.name); if (s === b.s && r === b.r) { delete e.o; e.sets = 3; e.reps = 8; } else { e.sets = s; e.reps = r; e.o = 1; } }
+const SETLER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], TEKRARLAR = [...Array(30)].map((_, i) => i + 1).concat(35, 40, 45, 50, 60, 75, 90, 100), SANIYELER = [10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120, 150, 180, 240, 300];
+const secenek = (l, v, ad) => (v && !l.includes(v) ? [...l, v].sort((a, b) => a - b) : l).map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${n} ${ad}</option>`).join('');
+// b: { s, r, sAd, rAd }; oz: kutulara eklenecek özellik (x yerine s ya da r gelir); bos: “Önerilen” seçeneği de olsun
+const setSecici = (b, oz, bos) => `<div class="setsec"><select ${oz('s')} aria-label="Set sayısı">${bos ? '<option value="">Set: önerilen</option>' : ''}${secenek(SETLER, b.s, b.sAd)}</select><span>×</span><select ${oz('r')} aria-label="${b.rAd === 'sn' ? 'Süre, saniye' : 'Tekrar sayısı'}">${bos ? `<option value="">${b.rAd === 'sn' ? 'Süre' : 'Tekrar'}: önerilen</option>` : ''}${secenek(b.rAd === 'sn' ? SANIYELER : TEKRARLAR, b.r, b.rAd)}</select></div>`;
+// günün özeti: hepsi aynıysa o sayı, değilse toplam set
+const setMetni = p => { const l = [...new Set(p.exercises.map(setYaz))]; return l.length === 1 ? l[0] : `toplam ${p.exercises.reduce((t, e) => t + setBilgi(e).s, 0)} ${pilatesMi(p) ? 'tur' : 'set'}`; };
+const setNotu = l => { const g = l.filter(p => p.type === 'strength'), n = g.filter(pilatesMi).length; return [n < g.length ? 'Set ve tekrar sayısı her hareketin altında yazar. Ağırlık hareketlerinde son setinde zorlanana kadar devam et.' : '', n ? 'Pilates hareketlerini yavaş yap: hepsini sırayla bir kez yapınca bir tur olur, kısa bir moladan sonra yeniden başla.' : ''].filter(Boolean).join(' '); };
 const agirlikAdi = weeks => { const g = weeks.flatMap(w => Object.values(w.days)).filter(p => p.type === 'strength'), n = g.filter(pilatesMi).length; return !n ? 'Ağırlık' : n === g.length ? 'Pilates' : 'Ağırlık ve pilates'; };
 
 function toast(msg) {
@@ -178,11 +193,11 @@ function renderTrack(v) {
 // ---------- BUGÜN ----------
 let cardioTimer = null;
 
-function moveRow(name, i, color) {
+function moveRow(name, i, color, e, yer = '') {
   const d = ANIM.find(name);
-  return `<button class="move" data-act="move" data-name="${esc(name)}" style="--day:${color}">
+  return `<button class="move" data-act="move" data-name="${esc(name)}" data-yer="${yer}" style="--day:${color}">
     <div class="thumb">${ANIM.thumb(d)}<span class="n">${i + 1}</span></div>
-    <div class="grow"><div class="mt">${esc(d ? d.name : name)}</div><div class="ms">${esc(d ? d.muscles : name)}</div></div>
+    <div class="grow"><div class="mt">${esc(d ? d.name : name)}</div><div class="ms">${esc(d ? d.muscles : name)}</div>${e ? `<div class="mset">${setYaz(e)}</div>` : ''}</div>
     <span class="play">${I.play}</span></button>`;
 }
 
@@ -220,8 +235,8 @@ function renderToday(v) {
   </section>`);
 
   if (plan.type === 'strength') {
-    html += `<div class="sec-title"><h2>Bugünkü hareketler</h2><div class="muted small">Nasıl yapıldığını görmek için harekete dokun</div></div>
-      <div class="moves">${plan.exercises.map((e, i) => moveRow(e.name, i, color)).join('')}</div>`;
+    html += `<div class="sec-title"><h2>Bugünkü hareketler</h2><div class="muted small">Nasıl yapıldığını görmek, set ve tekrarı değiştirmek için harekete dokun</div></div>
+      <div class="moves">${plan.exercises.map((e, i) => moveRow(e.name, i, color, e, programi(d) === S ? `${weekIdx(d)},${d.getDay()},${i}` : '')).join('')}</div>`;
   }
   if (plan.type === 'cardio') {
     const goal = plan.minutes || 45, el = cardioElapsed();
@@ -246,7 +261,9 @@ function renderToday(v) {
 
   if (plan.type !== 'rest') {
     html += `<section class="card"><h3>Antrenmanın kalorisi</h3>
-      <label class="f">Saatinin gösterdiği aktif kalori (isteğe bağlı)<input inputmode="numeric" value="${esc(l.burned ?? '')}" placeholder="Tahmini: ${fmt(estimateBurn(pilatesMi(plan) ? 'pilates' : plan.type, minutesFor(k)))} kcal" data-act="burned"></label>
+      <label class="f" for="burned">Saatinin gösterdiği aktif kalori</label>
+      <div class="kalgir"><input id="burned" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${esc(l.burned ?? '')}" placeholder="Tahmini: ${fmt(estimateBurn(pilatesMi(plan) ? 'pilates' : plan.type, minutesFor(k)))} kcal" data-act="burned" data-onay="burnedok"><button class="btn primary" data-act="burnedok">Kaydet</button></div>
+      <p class="muted small" style="margin:8px 0 14px">${status !== 'done' ? 'Kaydedince antrenmanın “Gittim” olarak da işaretlenir.' : l.burned ? `${fmt(num(l.burned))} kcal bugün yakılana eklendi. Tahmine dönmek için kutuyu boşaltıp kaydet.` : `Tahmini ${fmt(antrenmanKcal(k))} kcal sayılıyor. Saatin farklı gösteriyorsa onu yaz.`}</p>
       <button class="btn block" data-act="hr">${I.heart} Nabız cihazı bağla</button>
       <div id="hrBox"></div></section>`;
   }
@@ -255,6 +272,14 @@ function renderToday(v) {
   v.innerHTML = html;
   if (HR.device) renderHR();
 }
+
+// Bugünkü antrenmanın kalorisini elle ya da nabızdan yazar. Kalori yalnız yapılmış antrenmanda sayıldığı için gün “Gittim” olur.
+function kaloriYaz(n) {
+  const k = todayKey(), l = dayLog(k, true), yapildi = l.status === 'done';
+  l.burned = n; l.status = 'done'; save(); render();
+  if (yapildi) toast(`Kaydedildi: ${fmt(n)} kcal`); else EGZ.antrenmanBitti(k);
+}
+const kaloriOku = v => Math.min(9999, Math.round(num(String(v).replace(/\.(?=\d{3}(\D|$))/g, '')))); // “1.250” de yazılabilir
 
 function mmss(sec) { sec = Math.max(0, Math.round(sec)); return `${pad(Math.floor(sec / 60))}:${pad(sec % 60)}`; }
 function cardioElapsed() {
@@ -281,19 +306,23 @@ function startCardioTick() {
 (function resumeCardio() { const c = JSON.parse(sessionStorage.getItem('cardio') || 'null'); if (c && c.start && c.day === todayKey()) startCardioTick(); })();
 
 // ---------- hareket detayı (animasyon) ----------
-function openMove(name, byId) {
+// yer: “hafta,gün,sıra”; hareket kendi programından açıldıysa set ve tekrarı buradan değiştirilir
+function openMove(name, byId, yer) {
+  const [hw, hg, hj] = (yer || '').split(',').map(Number), kayit = yer ? S.weeks[hw]?.days[hg]?.exercises[hj] : null;
+  const setler = kayit && kayit.name === name ? `<div class="setkutu" style="margin-bottom:14px"><h3>Set ve tekrar</h3>${setSecici(setBilgi(kayit), x => `data-set="${x}" data-yer="${yer}"`)}
+    ${S.weeks[hw].days[hg].exercises.length > 1 ? `<button class="btn sm block" data-act="sethepsi" data-yer="${yer}">Bu günün bütün hareketlerine uygula</button>` : ''}</div>` : '';
   const d = byId ? ANIM.D[byId] : ANIM.find(name);
   if (byId && d) name = d.en || d.name;
   const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent((d ? name.replace(/\(.*?\)/g, '') : name) + ' nasıl yapılır');
   if (!d) {
-    openSheet(`<div class="grab"></div><h2>${esc(name)}</h2><p class="muted">Bu hareket için hazır animasyon yok. Videolu anlatımı YouTube'da izleyebilirsin.</p>
+    openSheet(`<div class="grab"></div><h2>${esc(name)}</h2>${setler}<p class="muted">Bu hareket için hazır animasyon yok. Videolu anlatımı YouTube'da izleyebilirsin.</p>
       <a class="btn block primary" href="${yt}" target="_blank" rel="noopener">${I.yt} YouTube'da izle</a><button class="btn block ghost" data-act="close" style="margin-top:8px">Kapat</button>`);
     return;
   }
   openSheet(`<div class="grab"></div>
     <div class="stage" id="stage">${ANIM.stage(d)}${ANIM.anim(d) ? '<span class="hint">Durdurmak için dokun</span>' : ''}</div>
     <div class="row between" style="margin:14px 0 6px"><h2 style="margin:0">${esc(d.name)}</h2>${ANIM.anim(d) ? '<button class="btn sm" data-act="slow">Yavaş</button>' : ''}</div>
-    <div class="muted small" style="margin-bottom:10px">${esc(name)}</div>
+    <div class="muted small" style="margin-bottom:10px">${esc(name)}</div>${setler}
     <div style="margin-bottom:10px">${d.muscles.split(',').map(m => `<span class="tag">${esc(m.trim())}</span>`).join('')}</div>
     <h3 style="margin-top:6px">Nasıl yapılır</h3>
     <ol class="steps">${d.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
@@ -553,7 +582,7 @@ function renderProgram(v) {
         <button class="btn sm" data-act="weekcopy">Bu haftayı kopyala</button>
         ${n > 1 ? '<button class="btn sm danger" data-act="weekdel">Haftayı sil</button>' : ''}</div>
     </section>` +
-    haftaKartlari(w, 'editday') + `${setNotu(Object.values(S.weeks[w].days)) ? `<div class="note">${setNotu(Object.values(S.weeks[w].days))}</div>` : ''}`;
+    haftaKartlari(w, 'editday') + `${setNotu(Object.values(S.weeks[w].days)) ? `<div class="note">${setNotu(Object.values(S.weeks[w].days))} Sayıları değiştirmek için harekete dokun.</div>` : ''}`;
 }
 // bir haftanın yedi günü; islem: "Düzenle" düğmesinin işi (kendi programında editday, yönetici üyeninkine bakarken ugunduz)
 // islem boşsa yalnız gösterilir (hazır program önizlemesi: pr, S yerine bakılacak program)
@@ -562,10 +591,10 @@ function haftaKartlari(w, islem, pr = S) {
   const today = new Date().getDay(), isCur = islem && w === weekIdx(new Date());
   return [1, 2, 3, 4, 5, 6, 0].map(i => {
       const p = planOf(w, i, pr), c = dayColor(i, w, pr);
-      const satir = (ad, metin) => { const ic = `<span class="thumb">${ANIM.thumb(ANIM.find(ad))}</span><span class="grow">${esc(metin)}</span>`; return `<li>${duzenle ? `<button data-act="move" data-name="${esc(ad)}">${ic}</button>` : `<div class="oku">${ic}</div>`}</li>`; };
+      const satir = (ad, metin, e, j) => { const ic = `<span class="thumb">${ANIM.thumb(ANIM.find(ad))}</span><span class="grow">${esc(metin)}${e ? `<small>${setYaz(e)}</small>` : ''}</span>`; return `<li>${duzenle ? `<button data-act="move" data-name="${esc(ad)}" data-yer="${e ? `${w},${i},${j}` : ''}">${ic}</button>` : `<div class="oku">${ic}</div>`}</li>`; };
       return `<section class="card pcard" style="--c:${c};--day:${c}"><div class="phead"><div class="grow"><div class="pd">${DAY_NAMES[i]}${i === today && isCur ? ' (bugün)' : ''}</div><div class="pt">${esc(p.title)}</div></div>
           ${islem ? `<button class="btn sm" data-act="${islem}" data-i="${i}" aria-label="${DAY_NAMES[i]} gününü düzenle">Düzenle</button>` : ''}</div>
-        ${p.type === 'strength' ? `<ul class="plist">${p.exercises.map(e => { const d = ANIM.find(e.name); return satir(e.name, d ? d.name : e.name); }).join('')}</ul>`
+        ${p.type === 'strength' ? `<ul class="plist">${p.exercises.map((e, j) => { const d = ANIM.find(e.name); return satir(e.name, d ? d.name : e.name, e, j); }).join('')}</ul>`
           : p.type === 'cardio' ? `<ul class="plist">${satir('Kardiyo', p.minutes + ' dakika kardiyo')}</ul>` : `<div class="prest">${duzenle ? 'Bugün antrenman yok, kasların toparlansın.' : 'Antrenman yok.'}</div>`}</section>`;
     }).join('');
 }
@@ -581,13 +610,17 @@ function editDay(i, uye) {
       <option value="rest" ${p.type === 'rest' ? 'selected' : ''}>Dinlenme</option></select></label>
     <label class="f">Süre (dk)<input id="pdMin" inputmode="numeric" value="${p.minutes || ''}"></label></div>
     ${p.type === 'strength' ? `<h3>Hareketler</h3>` + p.exercises.map((e, j) => { const d = ANIM.find(e.name); return `<div class="exrow"><div class="thumb sm">${ANIM.thumb(d)}</div>
-        <div class="grow">${d ? `<div style="font-weight:650">${esc(d.name)}</div><input type="hidden" value="${esc(e.name)}" data-pe="name" data-j="${j}">` : `<input value="${esc(e.name)}" data-pe="name" data-j="${j}" placeholder="Hareket adı">`}</div>
+        <div class="grow">${d ? `<div style="font-weight:650">${esc(d.name)}</div><input type="hidden" value="${esc(e.name)}" data-pe="name" data-j="${j}">` : `<input value="${esc(e.name)}" data-pe="name" data-j="${j}" placeholder="Hareket adı">`}${setSecici(setBilgi(e), x => `data-pe="${x}" data-j="${j}"`)}</div>
         <button class="btn sm" data-act="exup" data-j="${j}" aria-label="Yukarı taşı">↑</button><button class="btn sm danger" data-act="exdel" data-j="${j}" aria-label="Sil">×</button></div>`; }).join('') +
       `<div class="grid2"><button class="btn primary" data-act="expick">+ Kütüphaneden ekle</button><button class="btn" data-act="exadd">+ Elle yaz</button></div>` : ''}
     <div class="grid2" style="margin-top:16px"><button class="btn" data-act="${uye ? 'ugeri' : 'close'}">Vazgeç</button><button class="btn primary" data-act="pdsave">Kaydet</button></div>`, uye?.geri);
   const sync = () => {
     p.title = $('#pdTitle').value.trim() || p.title; p.minutes = num($('#pdMin').value);
-    $$('[data-pe]').forEach(el => { const e = p.exercises[+el.dataset.j]; if (e) e.name = el.value; });
+    p.exercises.forEach((e, j) => {
+      const al = x => $(`[data-pe=${x}][data-j="${j}"]`)?.value, b = setBilgi(e), s = al('s'), r = al('r'), ad = al('name');
+      if (s != null && (+s !== b.s || +r !== b.r)) setKoy(e, +s, +r);
+      if (ad != null) e.name = ad;
+    });
   };
   editDay.ctx = {
     exadd: () => { sync(); p.exercises.push(ex('')); draw(); },
@@ -649,7 +682,8 @@ function markCard(id, on) {
 }
 // seçilen hareketleri hangi güne/günlere ekleyeceğini sorar
 function openAddTo(ids, onDone, ust) {
-  const list = [...ids], days = new Set(); let w = progWeek != null && progWeek < S.weeks.length ? progWeek : weekIdx(new Date());
+  const list = [...ids], days = new Set(); let set = 0, tekrar = 0, w = progWeek != null && progWeek < S.weeks.length ? progWeek : weekIdx(new Date());
+  const birim = () => list.every(id => SURELI.has(ANIM.D[id].en)) ? 'sn' : 'tekrar';
   const draw = () => {
     openSheet(`<div class="grab"></div><h2>Programa ekle</h2>
       <div class="selist">${list.map(id => `<span class="chip">${esc(ANIM.D[id].name)}${list.length > 1 ? `<button data-act="addrm" data-id="${id}" aria-label="Çıkar">×</button>` : ''}</span>`).join('')}</div>
@@ -657,9 +691,11 @@ function openAddTo(ids, onDone, ust) {
       <h3>Hangi gün?</h3><p class="muted small" style="margin:0 0 8px">Birden fazla gün seçebilirsin.</p>
       <div class="daypick">${[1, 2, 3, 4, 5, 6, 0].map(i => { const p = planOf(w, i), on = days.has(i); return `<button class="${on ? 'on' : ''}" style="--c:${dayColor(i, w)}" data-act="addday" data-i="${i}" aria-pressed="${on}"><b>${DAY_NAMES[i]}</b><span>${esc(p.title)}${p.type === 'strength' ? ' · ' + p.exercises.length + ' hareket' : ''}</span><i>${on ? '✓' : ''}</i></button>`; }).join('')}</div>
       ${[...days].some(i => planOf(w, i).type !== 'strength') ? '<div class="note">Seçtiğin günlerden biri dinlenme ya da kardiyo günü. Eklersen bu hareketlerin gününe dönüşür.</div>' : ''}
+      <h3 style="margin-top:16px">Set ve tekrar</h3>${setSecici({ ...onerilen(ANIM.D[list[0]].en || ANIM.D[list[0]].name), s: set, r: tekrar, rAd: birim() }, x => `data-ekset="${x}"`, true)}
       <div class="grid2" style="margin-top:16px"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="addok" ${days.size ? '' : 'disabled'}>Ekle</button></div>`, ust);
   };
   openAddTo.ctx = {
+    set: (x, n) => { if (x === 's') set = n; else tekrar = n; },
     rm: id => { list.splice(list.indexOf(id), 1); draw(); },
     week: i => { w = i; days.clear(); draw(); },
     day: i => { const y = $('#sheet').scrollTop; days.has(i) ? days.delete(i) : days.add(i); draw(); $('#sheet').scrollTop = y; },
@@ -671,7 +707,8 @@ function openAddTo(ids, onDone, ust) {
         for (const id of list) {
           const d = ANIM.D[id];
           if (p.exercises.some(e => { const f = ANIM.find(e.name); return f && f.id === id; })) { var_++; continue; }
-          p.exercises.push(ex(d.en || d.name)); n++;
+          const e = ex(d.en || d.name), o = onerilen(e.name); setKoy(e, set || o.s, tekrar && o.rAd === birim() ? tekrar : o.r);
+          p.exercises.push(e); n++;
         }
         S.weeks[w].days[i] = p;
       }
@@ -767,7 +804,7 @@ function buildICS(alarmMin) {
     // bu günün bu haftaya düşen ilk tarihi; çok haftalı döngüde her nW haftada bir tekrarlar
     let d = new Date(); while (d.getDay() !== i || weekIdx(d) !== w) d = addDays(d, 1);
     const ds = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(hh)}${pad(mm)}00`;
-    const desc = p.type === 'strength' ? p.exercises.map((e, j) => `${j + 1}. ${e.name}`).join('\n') + (pilatesMi(p) ? '\nHer hareket 10 yavaş tekrar, 2 tur' : '\nHer hareket 3 set x 8 tekrar') : `${p.minutes} dakika kardiyo`;
+    const desc = p.type === 'strength' ? p.exercises.map((e, j) => `${j + 1}. ${e.name}, ${setYaz(e)}`).join('\n') : `${p.minutes} dakika kardiyo`;
     out.push('BEGIN:VEVENT', `UID:fitplan-${w}-${i}-${stamp}@fitplan.local`, `DTSTAMP:${stamp}`, `DTSTART:${ds}`, `DURATION:PT${Math.max(30, p.minutes || 60)}M`,
       `RRULE:FREQ=WEEKLY;INTERVAL=${nW};BYDAY=${ICS_DAYS[i]}`, `SUMMARY:${fold('Antrenman: ' + p.title)}`, `DESCRIPTION:${fold(desc)}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${fold(p.title + ' zamanı')}`, `TRIGGER:-PT${alarmMin}M`, 'END:VALARM', 'END:VEVENT');
@@ -847,7 +884,12 @@ document.addEventListener('click', async e => {
   switch (a) {
     case 'gotab': closeSheet(); go(t.dataset.tab); break;
     case 'close': closeSheet(); break;
-    case 'move': openMove(t.dataset.name); break;
+    case 'move': openMove(t.dataset.name, null, t.dataset.yer); break;
+    case 'sethepsi': { // süreyle yapılanlarda yalnız set sayısı değişir
+      const [w, g, j] = t.dataset.yer.split(',').map(Number), l = S.weeks[w].days[g].exercises, b = setBilgi(l[j]);
+      for (const e of l) { const o = onerilen(e.name); setKoy(e, b.s, o.rAd === b.rAd ? b.r : setBilgi(e).r); }
+      save(); render(); toast(`Bütün hareketler ${setYaz(l[j])} oldu`); break;
+    }
     case 'medya': INDIR.basla(true); break;
     case 'slow': { const st = $('#stage'); if (!st) break; const slow = st.classList.toggle('is-slow'); const v = $('video', st); if (v) v.playbackRate = slow ? 0.5 : 1; t.textContent = slow ? 'Normal hız' : 'Yavaş'; t.classList.toggle('primary', slow); break; }
     case 'mark': { const l = dayLog(k, true); l.status = l.status === t.dataset.v ? null : t.dataset.v; save(); render(); if (l.status === 'done') EGZ.antrenmanBitti(k); break; }
@@ -862,7 +904,13 @@ document.addEventListener('click', async e => {
     }
     case 'hr': connectHR(); break;
     case 'hrtum': connectHR(true); break;
-    case 'hrsave': { const l = dayLog(k, true); l.burned = Math.round(HR.kcal); save(); render(); toast('Kalori kaydedildi'); break; }
+    case 'hrsave': { const n = Math.round(HR.kcal); if (n < 1) toast('Henüz ölçülen kalori yok'); else kaloriYaz(n); break; }
+    case 'burnedok': {
+      const g = $('#burned'), n = kaloriOku(g.value);
+      if (n > 0) { g.blur(); kaloriYaz(n); break; }
+      if (S.log[k]?.status !== 'done') { toast('Önce kaloriyi yaz'); g.focus(); break; }
+      S.log[k].burned = null; save(); render(); toast('Tahmini kalori kullanılıyor'); break;
+    }
     case 'day': openDay(t.dataset.k); break;
     case 'calnav': calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + +t.dataset.n, 1); render(); break;
     case 'editfood': foodDay = t.dataset.k; closeSheet(); go('food'); break;
@@ -919,8 +967,30 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => {
   const t = e.target, a = t.dataset.act, k = todayKey();
   if (t.id === 'pdType') { editDay.ctx.type(); return; }
-  if (a === 'burned') { const l = dayLog(k, true); l.burned = t.value === '' ? null : num(t.value); save(); render(); }
+  // ekran burada yeniden çizilmez: çizilirse o sırada basılan düğme (Kaydet, Gittim) boşa gider
+  if (a === 'burned') { dayLog(k, true).burned = kaloriOku(t.value) || null; save(); return; }
+  if (t.dataset.ekset) { openAddTo.ctx.set(t.dataset.ekset, +t.value); return; }
+  if (t.dataset.set) {
+    const [w, g, j] = t.dataset.yer.split(',').map(Number), e = S.weeks[w].days[g].exercises[j], b = setBilgi(e);
+    b[t.dataset.set] = +t.value; setKoy(e, b.s, b.r); save(); render(); toast(`Kaydedildi: ${setYaz(e)}`);
+  }
 });
+// klavyenin onay tuşu, kutunun yanındaki düğmeye basmış sayılır
+document.addEventListener('keydown', e => {
+  const a = e.key === 'Enter' && e.target.dataset?.onay; if (!a) return;
+  e.preventDefault(); e.target.blur(); $(`[data-act="${a}"]`)?.click();
+});
+// Klavye açılınca alt pencere onun üstüne çıkar; yoksa Kaydet düğmesi klavyenin arkasında kalır.
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const yerlestir = () => {
+    const fark = Math.round(window.innerHeight - vv.height - vv.offsetTop), acik = vv.scale < 1.05 && fark > 80, kok = document.documentElement.style;
+    if (!acik) { kok.removeProperty('--klavye'); kok.removeProperty('--gorunen'); return; }
+    kok.setProperty('--klavye', fark + 'px'); kok.setProperty('--gorunen', Math.round(vv.height) + 'px');
+    const el = document.activeElement; if (el?.closest('#sheet') && /^(INPUT|TEXTAREA)$/.test(el.tagName)) el.scrollIntoView({ block: 'center' });
+  };
+  vv.addEventListener('resize', yerlestir); vv.addEventListener('scroll', () => { if (document.documentElement.style.getPropertyValue('--klavye')) document.documentElement.style.setProperty('--klavye', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px'); });
+}
 $('#btnSettings').addEventListener('click', () => go('settings'));
 $('#btnYonetici').addEventListener('click', () => go('admin'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && UYE.acikMi()) { scheduleReminder(); if (!$('#sheet').classList.contains('open') && TAB !== 'admin' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) render(); } });

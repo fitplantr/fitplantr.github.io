@@ -121,7 +121,7 @@ const HAZIR = (() => {
   const renk = p => TURLER.find(t => t[0] === p.tur[0])[2];
   const ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // haftaların yalnız içeriğini karşılaştırır (alanların sırası sunucudan farklı gelebilir)
-  const oz = weeks => weeks.map(w => [0, 1, 2, 3, 4, 5, 6].map(i => { const g = w.days[i] || REST; return [g.title, g.type, g.minutes, (g.exercises || []).map(e => e.name)]; }));
+  const oz = weeks => weeks.map(w => [0, 1, 2, 3, 4, 5, 6].map(i => { const g = w.days[i] || REST; return [g.title, g.type, g.minutes, (g.exercises || []).map(e => e.o ? [e.name, e.sets, e.reps] : e.name)]; }));
   const suanki = weeks => LISTE.find(p => ayni(oz(haftasi(p)), oz(weeks)));
 
   /* Programı toptan değiştirir. Eskisi, son kullanıldığı günle birlikte S.gecmis'e girer; böylece

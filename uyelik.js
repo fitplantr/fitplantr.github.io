@@ -360,7 +360,7 @@ const UYE = (() => {
     const gun = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, sec = (x, l) => l.includes(x) ? x : l[0], bos = x => x == null || x === '' ? null : num(x);
     const haftalar = l => l.slice(0, 52).map(w => {
       const days = {};
-      for (let i = 0; i < 7; i++) { const g = nes(nes(nes(w).days)[i]); days[i] = { title: yazi(g.title, 80) || 'Dinlenme', type: sec(g.type, ['rest', 'strength', 'cardio']), minutes: num(g.minutes), exercises: dizi(g.exercises).slice(0, 60).map(e => ex(yazi(nes(e).name, 120))).filter(e => e.name) }; }
+      for (let i = 0; i < 7; i++) { const g = nes(nes(nes(w).days)[i]); days[i] = { title: yazi(g.title, 80) || 'Dinlenme', type: sec(g.type, ['rest', 'strength', 'cardio']), minutes: num(g.minutes), exercises: dizi(g.exercises).slice(0, 60).map(e => { const y = ex(yazi(nes(e).name, 120)); if (nes(e).o) { const s = Math.round(num(e.sets)), r = Math.round(num(e.reps)); if (s > 0 && s <= 20 && r > 0 && r <= 600) setKoy(y, s, r); } return y; }).filter(e => e.name) }; }
       return { days };
     });
     const p = nes(d.profile), c = { profile: { sex: sec(p.sex, ['m', 'f']), goal: sec(p.goal, ['maintain', 'cut', 'bulk']) }, weeks: [], log: {} }, def = defaultState().profile;
