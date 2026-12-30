@@ -1,5 +1,5 @@
 // FitPlan servis çalışanı: çevrimdışı çalışma + bildirime tıklayınca uygulamayı açma
-const CACHE = 'fitplan-v39';
+const CACHE = 'fitplan-v40';
 const IMG_CACHE = 'fitplan-img-v1';
 const MEDYA = 'fitplan-medya'; // hareket videoları ve resimleri (cevrimdisi.js indirir)
 const FILES = ['./', 'index.html', 'styles.css', 'library.js', 'yeni_liste.js', 'anim.js', 'app.js', 'programlar.js', 'yemekler.js', 'beslenme.js', 'egzersiz.js', 'basla.js', 'cevrimdisi.js', 'bildirimler.js', 'uyelik.js', 'manifest.webmanifest', 'giris.jpg', 'icon-192.png', 'icon-512.png', 'badge.png'];

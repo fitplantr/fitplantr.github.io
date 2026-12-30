@@ -58,6 +58,7 @@ const EGZ = (() => {
   const bazal = k => bmr() * gecen(k);
   const gunluk = k => (tdee() - bmr()) * gecen(k); // spor dışındaki günlük hareket
   const toplam = k => bazal(k) + gunluk(k) + burnedFor(k);
+  const acik = k => toplam(k) - intakeFor(k); // kalori açığı: yakılan − alınan (eksiyse fazla)
   const hareketDk = k => dakika(k) + (S.log[k]?.status === 'done' ? minutesFor(k) : 0);
   const haftaDk = (d = new Date()) => { const s = startOfWeek(d); return [0, 1, 2, 3, 4, 5, 6].reduce((a, n) => a + hareketDk(keyOf(addDays(s, n))), 0); };
   const hareketli = k => hareketDk(k) > 0 || adim(k) >= adimHedef();
@@ -70,18 +71,50 @@ const EGZ = (() => {
   };
   const satir = (e, i, k) => { const t = bulTur(e.t); return `<div class="yk"><button class="grow" data-act="egduzenle" data-k="${k}" data-i="${i}" aria-label="${esc(e.n)} kaydını değiştir"><span class="ysad">${esc(e.n)}</span><small>${fmt(e.dk)} dakika${e.e ? '' : `, ${TEMPO[e.z ?? 1].toLocaleLowerCase('tr')} tempo`}</small></button><b style="color:color-mix(in srgb,${t.renk} 85%,black)">+${fmt(kk(e))}</b><button class="ysil" data-act="egsil" data-k="${k}" data-i="${i}" aria-label="${esc(e.n)} sil">×</button></div>`; };
   const pay = (ad, deger, renk) => `<div style="--c:${renk}"><i></i>${ad}<b>${deger}</b></div>`;
-  // günün yakılan kalorisi: bugünse dakikada bir kendiliğinden artar
-  function kart(k) {
-    const bugun = k === todayKey(), l = S.log[k] || {}, a = antrenmanKcal(k), e = kcal(k), ad = adimKcal(k), n = adim(k), h = adimHedef();
-    return `<section class="card" id="yakKart" data-k="${k}"><div class="row between"><h3 style="margin:0">Yakılan kalori</h3>${bugun ? '<span class="canli">Canlı</span>' : ''}</div>
-      <div class="yaksayi"><b id="yakSayi">${fmt(toplam(k))}</b> kcal</div>
-      <p class="muted small" style="margin:0 0 12px">${bugun ? `Spor dışında saatte yaklaşık ${fmt(tdee() / 24)} kcal yakıyorsun. Gün sonu tahmini: <b id="yakSon">${fmt(tdee() + a + e + ad)}</b> kcal` : 'Bütün günün toplamı'}</p>
-      <div class="klist" style="margin-bottom:14px">${pay('Bazal metabolizma', `<span id="yakBazal">${fmt(bazal(k))}</span>`, '#7c2fe0')}${pay('Günlük hareket', `<span id="yakGunluk">+${fmt(gunluk(k))}</span>`, '#2456f5')}${a ? pay('Antrenman', '+' + fmt(a), '#d91a55') : ''}${pay('Egzersiz', e ? '+' + fmt(e) : '0', '#ff6b2c')}${pay(`Adım${n ? ` (${fmt(n)})` : ''}`, ad ? '+' + fmt(ad) : '0', '#08804f')}</div>
-      ${n && !ad ? `<p class="muted small" style="margin:0 0 14px">Adımların günlük hareketinin içinde sayılıyor. ${fmt(hareketlilik()[2])} adımdan fazlası ayrıca eklenir.</p>` : ''}
-      <button class="hdurum" data-act="gotab" data-tab="settings"><span>Hareketliliğin: <b>${hareketlilik()[1]}</b></span><em>Değiştir</em></button>
-      ${liste(k).map((x, i) => satir(x, i, k)).join('')}
-      <div class="grid2" style="margin-top:${liste(k).length ? 8 : 0}px"><button class="btn primary" data-act="egekle" data-k="${k}">Egzersiz ekle</button><button class="btn" data-act="adimac" data-k="${k}">${n ? 'Adımı güncelle' : 'Adım gir'}</button></div>
-      ${n ? `<div class="bar" style="margin-top:14px;--day:#08804f"><i style="width:${Math.min(100, n / h * 100)}%"></i></div><p class="muted small" style="margin:6px 0 0">${n >= h ? `Günlük ${fmt(h)} adım hedefini tamamladın.` : `Günlük ${fmt(h)} adım hedefine ${fmt(h - n)} adım kaldı.`}</p>` : ''}</section>`;
+  const kac = n => `${fmt(Math.abs(n))} kcal ${n < 0 ? 'fazla' : 'açık'}`;
+  const COK_ACIK = () => acikUygun() ? 1000 : 300; // bundan büyük açık övülmez, yeterince yemesi hatırlatılır
+  // büyük sayı ile yakılan ve alınan; bugünse dakikada bir kendiliğinden yenilenir
+  function dengeUst(k) {
+    const al = intakeFor(k), a = acik(k), asti = al > targetKcal() + burnedFor(k);
+    return `${al ? `<div class="yaksayi" style="--r:${asti && a < 0 && S.profile.goal !== 'bulk' ? 'var(--bad)' : a >= 0 && !asti && acikUygun() && a <= COK_ACIK() ? 'var(--ok)' : 'var(--text)'}"><b id="acikSayi">${fmt(Math.abs(a))}</b> kcal ${a < 0 ? 'fazla' : 'açık'}</div>` : ''}
+      <div class="denge"><div style="--c:#d9480f"><span>Yakılan</span><b id="yakSayi">${fmt(toplam(k))}</b></div><i aria-hidden="true">−</i><div style="--c:#2456f5"><span>Alınan</span><b>${fmt(al)}</b></div></div>`;
+  }
+  function dengeSozu(k) {
+    const al = intakeFor(k), hedef = targetKcal() + burnedFor(k), kalan = hedef - al, plan = tdee() - targetKcal(), son = tdee() + burnedFor(k) - al;
+    if (!al) return k === todayKey() ? 'Yediklerini yazınca kalori açığın burada görünür.' : 'Bu güne yemek yazılmadığı için kalori açığı hesaplanamıyor.';
+    if (k !== todayKey()) return acik(k) > COK_ACIK() ? 'Açık çok büyük görünüyor. Yazmadığın bir öğün varsa ekle; yeterince yemek kaslarını korur.' : '';
+    if (kalan < 0) return `Bugünkü yeme hedefini ${fmt(-kalan)} kcal geçtin. Günü yaklaşık ${kac(son)}${son < 0 ? '' : 'la'} kapatırsın.`.replace('fazla kapatırsın', 'fazlayla kapatırsın');
+    return `Bugün <b>${fmt(kalan)} kcal</b> daha yiyebilirsin. Hepsini yersen günü ${plan >= 10 ? `yaklaşık ${fmt(plan)} kcal açıkla` : plan <= -10 ? `yaklaşık ${fmt(-plan)} kcal fazlayla` : 'dengede'} kapatırsın.`;
+  }
+  // kalori dengesi: yakılan − alınan = açık, yeme hedefi ve yakılanın dökümü
+  function denge(k) {
+    const bugun = k === todayKey(), a = antrenmanKcal(k), e = kcal(k), ad = adimKcal(k), n = adim(k), al = intakeFor(k), ek = burnedFor(k), hedef = targetKcal() + ek, soz = dengeSozu(k);
+    return `<div class="row between"><h3 style="margin:0">${al && acik(k) < 0 ? 'Kalori fazlası' : 'Kalori açığı'}</h3>${bugun ? '<span class="canli">Canlı</span>' : ''}</div>
+      <div id="dengeUst">${dengeUst(k)}</div>
+      <div class="row between small" style="margin-bottom:6px"><b>Yeme hedefi ${fmt(hedef)} kcal</b><span class="muted">${al > hedef ? `${fmt(al - hedef)} kcal geçildi` : `${fmt(hedef - al)} kcal ${bugun ? 'kaldı' : 'altında'}`}</span></div>
+      <div class="bar" style="--day:${al > hedef && S.profile.goal !== 'bulk' ? 'var(--bad)' : '#2456f5'}"><i style="width:${Math.min(100, al / hedef * 100)}%"></i></div>
+      ${soz ? `<p class="muted small" style="margin:10px 0 0">${soz}</p>` : ''}
+      <details class="dokum" id="yakDokum" ${$('#yakDokum')?.open ? 'open' : ''}><summary>Yakılan nasıl hesaplandı?</summary>
+        <div class="klist">${pay('Bazal metabolizma', `<span id="yakBazal">${fmt(bazal(k))}</span>`, '#7c2fe0')}${pay('Günlük hareket', `<span id="yakGunluk">+${fmt(gunluk(k))}</span>`, '#2456f5')}${a ? pay('Antrenman', '+' + fmt(a), '#d91a55') : ''}${pay('Egzersiz', e ? '+' + fmt(e) : '0', '#ff6b2c')}${pay(`Adım${n ? ` (${fmt(n)})` : ''}`, ad ? '+' + fmt(ad) : '0', '#08804f')}</div>
+        <p class="muted small" style="margin:12px 0">${bugun ? `Spor dışında saatte yaklaşık ${fmt(tdee() / 24)} kcal yakıyorsun. Gün sonunda toplam <b id="yakSon">${fmt(tdee() + a + e + ad)}</b> kcal olur.` : 'Bütün günün toplamı.'}${ek ? ` Yeme hedefin, günlük ${fmt(targetKcal())} kcal ile sporda yaktığın ${fmt(ek)} kcal toplamıdır.` : ''}${n && !ad ? ` Adımların günlük hareketinin içinde sayılıyor, ${fmt(hareketlilik()[2])} adımdan fazlası ayrıca eklenir.` : ''}</p>
+        <button class="hdurum" data-act="gotab" data-tab="settings"><span>Hareketliliğin: <b>${hareketlilik()[1]}</b></span><em>Değiştir</em></button></details>`;
+  }
+  // o günün egzersizleri ve adımı; yemek: “Yemek ekle” düğmesi de olsun
+  function hareket(k, yemek) {
+    const n = adim(k), h = adimHedef();
+    return `${liste(k).map((x, i) => satir(x, i, k)).join('')}
+      ${yemek ? '<button class="btn block primary" style="margin-top:8px" data-act="ybugun">Yemek ekle</button>' : ''}
+      <div class="grid2" style="margin-top:${yemek || liste(k).length ? 10 : 0}px"><button class="btn ${yemek ? '' : 'primary'}" data-act="egekle" data-k="${k}">Egzersiz ekle</button><button class="btn" data-act="adimac" data-k="${k}">${n ? 'Adımı güncelle' : 'Adım gir'}</button></div>
+      ${n ? `<div class="bar" style="margin-top:14px;--day:#08804f"><i style="width:${Math.min(100, n / h * 100)}%"></i></div><p class="muted small" style="margin:6px 0 0">${n >= h ? `Günlük ${fmt(h)} adım hedefini tamamladın.` : `Günlük ${fmt(h)} adım hedefine ${fmt(h - n)} adım kaldı.`}</p>` : ''}`;
+  }
+  const kart = k => `<section class="card" id="yakKart" data-k="${k}">${denge(k)}${hareket(k, true)}</section>`;
+  // takvimde bir günün, raporda ve yönetici ekranında bir dönemin açığı. Yemek yazılmayan günler ve bitmemiş bugün ortalamaya girmez.
+  const gunAcigi = k => intakeFor(k) ? `<p class="acikozet">${k === todayKey() ? 'Şu ana kadar' : 'Günün sonucu'}: <b>${kac(acik(k))}</b></p>` : '';
+  const acikGunleri = gunler => gunler.filter(x => x.k < todayKey() && x.intake > 0);
+  const ortAcik = gunler => { const g = acikGunleri(gunler); return g.length ? g.reduce((t, x) => t + acik(x.k), 0) / g.length : null; };
+  function donemAcigi(gunler) {
+    const n = acikGunleri(gunler).length, o = ortAcik(gunler);
+    return o == null ? '<p class="muted small" style="margin:12px 0 0">Yemek yazılan günler bitince ortalama kalori açığı burada görünür.</p>' : `<p class="acikozet">Günde ortalama <b>${kac(o)}</b><small>Yemek yazılan ${n} günün toplamı: ${kac(o * n)}</small></p>`;
   }
   // takvimde ve yönetici ekranında o günün egzersizleri (yalnız okunur)
   const ozet = (k, baslik) => liste(k).length ? `${baslik ? '<h3>Eklediği egzersizler</h3>' : ''}<div style="margin:${baslik ? '0 0 16px' : '12px 0 0'}">${liste(k).map(e => `<div class="li"><div class="grow" style="font-weight:600;overflow-wrap:anywhere">${esc(e.n)}<div class="muted small" style="font-weight:400">${fmt(e.dk)} dakika</div></div><b>+${fmt(kk(e))} kcal</b></div>`).join('')}</div>` : '';
@@ -98,8 +131,8 @@ const EGZ = (() => {
     if (document.hidden || !UYE.acikMi()) return;
     if (sonGun !== todayKey()) { sonGun = todayKey(); if (!$('#sheet').classList.contains('open') && TAB !== 'admin') render(); return; } // gece yarısı yeni güne geç
     const c = $('#yakKart'); if (!c || c.dataset.k !== todayKey()) return;
-    const k = c.dataset.k, t = fmt(toplam(k)), s = $('#yakSayi'); if (s.textContent === t) return;
-    s.textContent = t; $('#yakBazal').textContent = fmt(bazal(k)); $('#yakGunluk').textContent = '+' + fmt(gunluk(k)); const y = $('#yakOzet'); if (y) y.textContent = t;
+    const k = c.dataset.k; if ($('#yakSayi').textContent === fmt(toplam(k))) return;
+    $('#dengeUst').innerHTML = dengeUst(k); $('#yakBazal').textContent = fmt(bazal(k)); $('#yakGunluk').textContent = '+' + fmt(gunluk(k));
   }, 5000);
 
   // ---------- egzersiz ekleme ----------
@@ -261,5 +294,5 @@ const EGZ = (() => {
     }
     return false;
   }
-  return { TUR, kcal, dakika, adim, adimKcal, bazal, gunluk, toplam, liste, kart, ozet, haftaKarti, haftaDk, antrenmanBitti, algilayici, hesap, bulTur, tikla };
+  return { TUR, kcal, dakika, adim, adimKcal, bazal, gunluk, toplam, acik, kac, liste, kart, denge, hareket, gunAcigi, donemAcigi, ortAcik, ozet, haftaKarti, haftaDk, antrenmanBitti, algilayici, hesap, bulTur, tikla };
 })();

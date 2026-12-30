@@ -78,13 +78,6 @@ label.f>input,label.f>select,label.f>textarea{margin-top:5px;color:var(--text);f
 .week .done b{background:var(--ok);color:#fff}.week .missed b{background:var(--bad-bg);color:var(--bad)}
 
 /* günlük kalori halkası */
-.kcal{display:flex;align-items:center;gap:18px}
-.ring{position:relative;width:128px;height:128px;flex:none}
-.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ring circle{fill:none;stroke-width:11;stroke:#ececf4}
-.ring .v{stroke:var(--rc,var(--ok));stroke-linecap:round;transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1)}
-.ring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:12.5px;font-weight:650;color:var(--muted)}
-.ring b{display:block;font-size:25px;font-weight:850;letter-spacing:-.03em;color:var(--text);line-height:1.1;font-variant-numeric:tabular-nums}
 .klist{flex:1;min-width:0;display:grid;gap:10px;font-size:14px;color:var(--muted);font-weight:600}
 .klist div{display:flex;align-items:center;gap:9px}
 .klist i{width:11px;height:11px;border-radius:4px;background:var(--c)}
@@ -372,7 +365,10 @@ body.kilitli{background:none;padding-bottom:0}
 .hmesaj{display:grid;gap:3px;width:100%;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:14px;background:#fff;color:var(--text);font:inherit;text-align:left}.hmesaj span{font-size:14px;color:var(--muted);line-height:1.45}.hmesaj em{font-style:normal;font-size:12.5px;font-weight:650;color:var(--ok)}.hmesaj:active{background:var(--bg)}
 .hdurum{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;margin:0 0 14px;border:0;border-radius:12px;background:var(--bg);color:var(--text);font:inherit;font-size:14px;text-align:left}.hdurum em{font-style:normal;font-weight:700;color:var(--brand)}
 .canli{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--ok)}.canli::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);animation:canli 2s ease-in-out infinite}@keyframes canli{50%{opacity:.25}}
-.yaksayi{font-size:17px;font-weight:700;color:var(--muted);margin:4px 0 2px}.yaksayi b{font-size:42px;font-weight:850;letter-spacing:-.04em;line-height:1.1;color:var(--text);font-variant-numeric:tabular-nums}
+.yaksayi{font-size:17px;font-weight:700;color:var(--muted);margin:4px 0 2px}.yaksayi b{font-size:42px;font-weight:850;letter-spacing:-.04em;line-height:1.1;color:var(--r,var(--text));font-variant-numeric:tabular-nums}
+.denge{display:flex;align-items:center;gap:10px;margin:10px 0 16px}.denge>i{font-style:normal;font-size:22px;font-weight:700;color:var(--muted)}.denge div{flex:1;min-width:0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--c) 9%,white)}.denge span{display:block;font-size:13px;font-weight:650;color:var(--muted)}.denge b{font-size:22px;font-weight:850;letter-spacing:-.03em;color:color-mix(in srgb,var(--c) 85%,black);font-variant-numeric:tabular-nums}
+.dokum{margin:6px 0 0}.dokum summary{display:flex;align-items:center;min-height:44px;font-size:14px;font-weight:700;color:var(--brand);cursor:pointer}.dokum .klist{margin-top:4px}
+.acikozet{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--bg);font-size:14.5px}.acikozet small{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
 .egliste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:12px}
 .egtur{min-height:72px;border:0;border-radius:16px;padding:12px 13px;text-align:left;color:var(--text);background:color-mix(in srgb,var(--c) 10%,white);transition:transform .12s}.egtur:active{transform:scale(.97)}
 .egtur b{display:block;font-size:15px;font-weight:750;line-height:1.25}.egtur small{display:block;margin-top:3px;font-size:12.5px;color:var(--muted);line-height:1.35}

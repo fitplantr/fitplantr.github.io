@@ -504,7 +504,7 @@ const UYE = (() => {
     return donemSecimi(d) + (g.length ? `<div class="grid2" style="margin-bottom:10px">${kutu('#2456f5', fmt(ort(intakeFor)), 'kcal', `Günlük ortalama, hedef ${fmt(targetKcal())}`)}${kutu('var(--ok)', g.length, 'gün', 'Yemek kaydı girilen')}</div>
       <div class="grid2" style="margin-bottom:16px">${macroBox('Protein (ort.)', ort(proteinFor), proteinTarget(), '#a3216f')}${macroBox('Karbonhidrat (ort.)', ort(carbFor), carbTarget(), '#b45309')}</div>
       <h3>Alınan ve yakılan kalori</h3>${chartKcal(d.gunler)}
-      <div class="legend" style="margin-bottom:18px"><span><i style="background:#2456f5"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan (bütün gün)</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div>
+      <div class="legend"><span><i style="background:#2456f5"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan (bütün gün)</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div>${EGZ.donemAcigi(g)}<div style="height:18px"></div>
       <h3>Günler</h3>${g.reverse().map(x => `<button class="ugun" data-act="ugun" data-k="${x.k}"><span class="grow"><b>${DAY_NAMES[x.d.getDay()]}, ${fmtDate(x.d)}</b><small>${S.log[x.k].food.length} kayıt, ${fmt(proteinFor(x.k))} g protein</small></span><strong>${fmt(x.intake)} kcal</strong></button>`).join('')}` : bos);
   }
   function detayGun(k) {
@@ -514,7 +514,7 @@ const UYE = (() => {
         <div class="ubilgi" style="margin-bottom:16px"><span>Antrenman</span><b>${gitti ? 'Gitti' : l.status === 'missed' ? 'Gitmedi' : k > todayKey() ? 'Henüz gelmedi' : p.type === 'rest' ? 'Dinlenme günü' : 'İşaretlenmemiş'}</b>
           ${gitti ? `<span>Süre</span><b>${fmt(minutesFor(k))} dakika${l.minutes || l.cardioMin ? '' : ' (plana göre)'}</b><span>Antrenmanda yakılan</span><b>${fmt(antrenmanKcal(k))} kcal${l.burned == null ? ' (tahmini)' : ''}</b>` : ''}
           ${l.adim ? `<span>Adım</span><b>${fmt(l.adim)}</b>` : ''}${k <= todayKey() ? `<span>Toplam yakılan</span><b>${fmt(EGZ.toplam(k))} kcal</b>` : ''}
-          <span>Alınan</span><b>${y.length ? `${fmt(intakeFor(k))} kcal` : 'Kayıt yok'}</b></div>
+          <span>Alınan</span><b>${y.length ? `${fmt(intakeFor(k))} kcal` : 'Kayıt yok'}</b>${y.length && k <= todayKey() ? `<span>Kalori dengesi</span><b>${EGZ.kac(EGZ.acik(k))}</b>` : ''}</div>
         ${EGZ.ozet(k, true)}
         ${y.length ? `<h3>Yedikleri</h3>${y.map(f => `<div class="li"><div class="grow" style="font-weight:600;overflow-wrap:anywhere">${esc(f.n)}<div class="muted small" style="font-weight:400">${BESIN.ogunAdi(f.o) ? `${BESIN.ogunAdi(f.o)}, ` : ""}${fmt1(f.p)} g protein, ${fmt1(f.c)} g karbonhidrat</div></div><b>${fmt(f.kcal)} kcal</b></div>`).join('')}` : ''}
         <button class="btn block" style="margin-top:14px" data-act="ugeri">‹ Üyeye dön</button>`;
