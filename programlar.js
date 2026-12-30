@@ -7,7 +7,7 @@ const HAZIR = (() => {
   const K = (minutes, title = 'Kardiyo') => ({ title, type: 'cardio', minutes, exercises: [] });
   const D = () => ({ title: 'Dinlenme', type: 'rest', minutes: 0, exercises: [] });
   // [kimlik, görünen ad, renk]
-  const TURLER = [['hepsi', 'Tümü', '#17131f'], ['yeni', 'Yeni başlayan', '#2456f5'], ['ver', 'Kilo verme', '#c2410c'], ['al', 'Kilo alma', '#7c2fe0'], ['form', 'Formda kalma', '#08804f'], ['ev', 'Evde', '#0e7490'], ['pilates', 'Pilates', '#6d2c63']];
+  const TURLER = [['hepsi', 'Tümü', '#d91a55'], ['yeni', 'Yeni başlayan', '#2456f5'], ['ver', 'Kilo verme', '#c2410c'], ['al', 'Kilo alma', '#7c2fe0'], ['form', 'Formda kalma', '#08804f'], ['ev', 'Evde', '#0e7490'], ['pilates', 'Pilates', '#6d2c63']];
 
   // gunler: Pazartesiden Pazara. hedef: profildeki kalori hedefi (cut: kilo verme, bulk: kilo alma)
   const LISTE = [

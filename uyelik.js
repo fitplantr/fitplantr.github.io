@@ -480,11 +480,11 @@ const UYE = (() => {
     const p = S.profile, d = donem(), r = d.r;
     const aktivite = { 1.2: 'Çoğunlukla oturuyor', 1.375: 'Ara sıra hareketli', 1.55: 'Günün çoğunda ayakta', 1.725: 'Bedenen çalışıyor', 1.9: 'Çok ağır bedensel iş' }[p.activity] || 'Belirtilmemiş';
     return `<h3>Vücut değerleri</h3>${bak.hazirProfil ? '<p class="note" style="margin:0 0 10px">Üye profilini henüz doldurmamış. Aşağıdakiler uygulamanın hazır değerleri.</p>' : ''}
-      <div class="grid3" style="margin-bottom:10px">${kutu('var(--brand)', fmt1(p.weight), 'kg', 'Kilo')}${kutu('#2456f5', fmt(p.height), 'cm', 'Boy')}${kutu('#7c2fe0', fmt(p.age), '', 'Yaş')}</div>
+      <div class="grid3" style="margin-bottom:10px">${kutu('var(--brandd)', fmt1(p.weight), 'kg', 'Kilo')}${kutu('#2456f5', fmt(p.height), 'cm', 'Boy')}${kutu('#7c2fe0', fmt(p.age), '', 'Yaş')}</div>
       <div class="ubilgi" style="margin-bottom:20px"><span>Cinsiyet</span><b>${p.sex === 'f' ? 'Kadın' : 'Erkek'}</b><span>Hedef</span><b>${{ cut: 'Yağ yakmak', maintain: 'Kilosunu korumak', bulk: 'Kas kazanmak' }[p.goal]}</b><span>Günlük yaşam</span><b>${aktivite}</b><span>Günlük kalori hedefi</span><b>${fmt(targetKcal())} kcal</b></div>
       <h3>Antrenmana devam</h3>${donemSecimi(d)}
-      <div class="grid2" style="margin-bottom:12px">${kutu('var(--brand)', `${r.rate}<small>%</small>`, '', `Devam oranı, ${r.done}/${r.planned} gün`)}${kutu('#7c2fe0', streak(), 'antrenman', 'Aralıksız seri')}
-        ${kutu('var(--ok)', `${r.strength} <small>${agirlikAdi(S.weeks).toLocaleLowerCase('tr')}</small> ${r.cardio} <small>kardiyo</small>`, '', 'Yapılan antrenman')}${kutu('var(--bad)', r.missed, '', `Gidilmeyen${r.unmarked ? `, ${r.unmarked} işaretsiz` : ''}`)}
+      <div class="grid2" style="margin-bottom:12px">${kutu('var(--brandd)', `${r.rate}<small>%</small>`, '', `Devam oranı, ${r.done}/${r.planned} gün`)}${kutu('#7c2fe0', streak(), 'antrenman', 'Aralıksız seri')}
+        ${kutu('var(--okd)', `${r.strength} <small>${agirlikAdi(S.weeks).toLocaleLowerCase('tr')}</small> ${r.cardio} <small>kardiyo</small>`, '', 'Yapılan antrenman')}${kutu('var(--badd)', r.missed, '', `Gidilmeyen${r.unmarked ? `, ${r.unmarked} işaretsiz` : ''}`)}
         ${kutu('#c2410c', `${r.eg} <small>kez</small> ${fmt(r.egDk)} <small>dk</small>`, '', 'Eklediği egzersiz')}${kutu('#08804f', r.adimGun ? fmt(r.adim / r.adimGun) : 0, '', 'Günlük ort. adım')}</div>
       ${attendanceStrip(d.gunler, 'ugun')}
       <div class="legend"><span><i style="background:var(--ok)"></i>Gitti</span><span><i style="background:var(--bad)"></i>Gitmedi</span><span><i style="background:var(--soft);border-radius:50%;width:7px;height:7px"></i>Antrenman günü</span></div>
@@ -501,16 +501,16 @@ const UYE = (() => {
   function detayYemek() {
     const d = donem(), g = d.r.days.filter(x => S.log[x.k]?.food?.length), ort = f => g.length ? g.reduce((a, x) => a + f(x.k), 0) / g.length : 0;
     const bos = '<p class="muted small" style="text-align:center;margin:20px 0">Bu dönemde yemek kaydı yok.</p>';
-    return donemSecimi(d) + (g.length ? `<div class="grid2" style="margin-bottom:10px">${kutu('#2456f5', fmt(ort(intakeFor)), 'kcal', `Günlük ortalama, hedef ${fmt(targetKcal())}`)}${kutu('var(--ok)', g.length, 'gün', 'Yemek kaydı girilen')}</div>
+    return donemSecimi(d) + (g.length ? `<div class="grid2" style="margin-bottom:10px">${kutu('#2456f5', fmt(ort(intakeFor)), 'kcal', `Günlük ortalama, hedef ${fmt(targetKcal())}`)}${kutu('var(--okd)', g.length, 'gün', 'Yemek kaydı girilen')}</div>
       <div class="grid2" style="margin-bottom:16px">${macroBox('Protein (ort.)', ort(proteinFor), proteinTarget(), '#a3216f')}${macroBox('Karbonhidrat (ort.)', ort(carbFor), carbTarget(), '#b45309')}</div>
       <h3>Alınan ve yakılan kalori</h3>${chartKcal(d.gunler)}
-      <div class="legend"><span><i style="background:#2456f5"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan (bütün gün)</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div>${EGZ.donemAcigi(g)}<div style="height:18px"></div>
+      <div class="legend"><span><i style="background:#4d7dff"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan (bütün gün)</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div>${EGZ.donemAcigi(g)}<div style="height:18px"></div>
       <h3>Günler</h3>${g.reverse().map(x => `<button class="ugun" data-act="ugun" data-k="${x.k}"><span class="grow"><b>${DAY_NAMES[x.d.getDay()]}, ${fmtDate(x.d)}</b><small>${S.log[x.k].food.length} kayıt, ${fmt(proteinFor(x.k))} g protein</small></span><strong>${fmt(x.intake)} kcal</strong></button>`).join('')}` : bos);
   }
   function detayGun(k) {
     const html = uyeyle(() => {
       const d = fromKey(k), p = planFor(d), l = S.log[k] || {}, y = l.food || [], gitti = l.status === 'done';
-      return `<div class="grab"></div><p class="muted small" style="margin:0">${esc(bak.u.ad)} ${esc(bak.u.soyad)}</p><h2 style="margin:0 0 2px">${DAY_NAMES[d.getDay()]}, ${fmtDate(d)}</h2><div style="color:${colorFor(d)};font-weight:700;margin-bottom:14px">${esc(p.title)}</div>
+      return `<div class="grab"></div><p class="muted small" style="margin:0">${esc(bak.u.ad)} ${esc(bak.u.soyad)}</p><h2 style="margin:0 0 2px">${DAY_NAMES[d.getDay()]}, ${fmtDate(d)}</h2><div style="color:${parlak(colorFor(d))};font-weight:700;margin-bottom:14px">${esc(p.title)}</div>
         <div class="ubilgi" style="margin-bottom:16px"><span>Antrenman</span><b>${gitti ? 'Gitti' : l.status === 'missed' ? 'Gitmedi' : k > todayKey() ? 'Henüz gelmedi' : p.type === 'rest' ? 'Dinlenme günü' : 'İşaretlenmemiş'}</b>
           ${gitti ? `<span>Süre</span><b>${fmt(minutesFor(k))} dakika${l.minutes || l.cardioMin ? '' : ' (plana göre)'}</b><span>Antrenmanda yakılan</span><b>${fmt(antrenmanKcal(k))} kcal${l.burned == null ? ' (tahmini)' : ''}</b>` : ''}
           ${l.adim ? `<span>Adım</span><b>${fmt(l.adim)}</b>` : ''}${k <= todayKey() ? `<span>Toplam yakılan</span><b>${fmt(EGZ.toplam(k))} kcal</b>` : ''}

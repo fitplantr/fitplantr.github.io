@@ -86,7 +86,7 @@ const BESIN = (() => {
       <div class="row between" style="margin-bottom:12px"><h2 style="margin:0">Yemek ekle</h2><button class="btn sm primary" data-act="close">Bitti</button></div>
       ${ogunSec('yogun')}<p class="muted small" id="yToplam" role="status" style="margin:0 0 4px"></p>
       <div class="yust"><input id="yAra" type="search" enterkeyhint="search" placeholder="Yemek ara: karnıyarık, menemen…" aria-label="Yemek ara" value="${esc(q)}" autocomplete="off">
-        <div class="chips gchips" id="yTur">${[['sik', 'Sık yenenler', '#17131f'], ...YEMEK_TUR].map(([id, ad, r]) => `<button class="chip ${id === tur ? 'on' : ''}" style="--c:${r}" data-g="${id}" data-act="ytur" aria-pressed="${id === tur}">${ad}</button>`).join('')}</div></div>
+        <div class="chips gchips" id="yTur">${[['sik', 'Sık yenenler', '#d91a55'], ...YEMEK_TUR].map(([id, ad, r]) => `<button class="chip ${id === tur ? 'on' : ''}" style="--c:${r}" data-g="${id}" data-act="ytur" aria-pressed="${id === tur}">${ad}</button>`).join('')}</div></div>
       <div id="yListe"></div>
       <button class="btn block" style="margin-top:14px" data-act="yelle">Listede yok, elle ekle</button>
       <p class="muted small" style="margin:12px 0 0">Değerler ortalama tarife göre yaklaşıktır. Yağı ve porsiyonu farklı olan yemekte değişir.</p></div>`);
@@ -98,7 +98,7 @@ const BESIN = (() => {
     const ara = q.trim(); $('#yTur').hidden = !!ara;
     const bolum = (baslik, l) => l.length ? (baslik ? `<h3 class="ybolum">${baslik}</h3>` : '') + l.map(x => {
       const i = gosterilen.push(x) - 1, b = x.olcu ? x : null, o = b?.olcu[0], ad = b ? b.ad : x.n, alt = b ? `${olcuYaz(o, o.m)}${o.g * o.m === 1 ? '' : `, ${sayi(Math.round(o.g * o.m))} ${b.birim}`}` : 'Daha önce yediğin';
-      return `<div class="yr" style="--c:${b ? b.renk : ADLA.get(x.b)?.renk || 'var(--ink)'}"><button class="grow" data-act="ysec" data-i="${i}"><span class="ysad">${esc(ad)}</span><small>${alt}</small></button><b>${fmt(b ? deger(b, o, o.m).kcal : x.kcal)}<small>kcal</small></b><button class="yarti" data-act="yhizli" data-i="${i}" aria-label="${esc(ad)} ekle">+</button></div>`;
+      return `<div class="yr" style="--c:${b ? b.renk : ADLA.get(x.b)?.renk || '#6a6787'}"><button class="grow" data-act="ysec" data-i="${i}"><span class="ysad">${esc(ad)}</span><small>${alt}</small></button><b>${fmt(b ? deger(b, o, o.m).kcal : x.kcal)}<small>kcal</small></b><button class="yarti" data-act="yhizli" data-i="${i}" aria-label="${esc(ad)} ekle">+</button></div>`;
     }).join('') : '';
     gosterilen = [];
     if (ara) {
