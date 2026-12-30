@@ -4,7 +4,7 @@
 const INDIR = (() => {
   const DEPO = 'fitplan-medya', ONAY = 'fitplan.medya';
   const destek = 'caches' in window && 'serviceWorker' in navigator && location.protocol !== 'file:';
-  const boyut = ANIM.MP4 ? '37 MB' : '31 MB';
+  const boyut = ANIM.MP4 ? '60 MB' : '52 MB';
   let hal = 'bos', biten = 0, toplam = 0, suren = null; // bos | veri | iniyor | yarim | yer | tamam
 
   const METIN = {

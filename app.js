@@ -99,18 +99,21 @@ const pilatesMi = p => p.type === 'strength' && p.exercises.length > 0 && p.exer
 const gunAdi = p => pilatesMi(p) ? 'Pilates' : typeName(p.type);
 // ---------- set ve tekrar ----------
 // Hareketin kaydında `o` varsa sayıları üye ya da yönetici seçmiştir; yoksa hareketin türüne göre önerilen kullanılır.
-const SURELI = new Set(['Plank', 'Side Plank', 'Jump Rope', 'Jumping Jack', 'Mountain Climber']); // tekrarla değil saniyeyle yapılanlar
+const SURELI = new Set(['Plank', 'Side Plank', 'Jump Rope', 'Jumping Jack', 'Mountain Climber', 'High Knees', 'Battle Ropes', 'Heavy Bag Boxing', 'Wall Sit', 'Hollow Hold']); // tekrarla değil saniyeyle yapılanlar
+// kardiyo aletleri dakikayla yapılır: önerilen süre
+const DAKIKALI = { 'Kardiyo': 30, 'Stationary Bike': 20, 'Elliptical Trainer': 20, 'Rowing Machine': 10, 'Treadmill Running': 20, 'Incline Treadmill Walk': 30, 'Stair Climber': 15, 'Stepper Machine': 15, 'Recumbent Bike': 20, 'Spin Bike': 20, 'Assault Air Bike': 10, 'Ski Erg': 10 };
+const birimAdi = en => DAKIKALI[en] ? 'dk' : SURELI.has(en) ? 'sn' : 'tekrar';
 function onerilen(ad) {
-  const d = ANIM.find(ad), pil = d?.group === 'Pilates', sn = SURELI.has(d?.en);
-  return { s: pil ? 2 : 3, r: d?.en === 'Pilates Hundred' ? 100 : sn ? 30 : pil ? 10 : 8, sAd: pil ? 'tur' : 'set', rAd: sn ? 'sn' : 'tekrar' };
+  const d = ANIM.find(ad), pil = d?.group === 'Pilates', rAd = birimAdi(d?.en), dk = rAd === 'dk';
+  return { s: dk ? 1 : pil ? 2 : 3, r: dk ? DAKIKALI[d.en] : d?.en === 'Pilates Hundred' ? 100 : rAd === 'sn' ? 30 : pil ? 10 : 8, sAd: pil ? 'tur' : 'set', rAd };
 }
 const setBilgi = e => ({ ...onerilen(e.name), ...(e.o ? { s: num(e.sets), r: num(e.reps) } : {}) });
 const setYaz = e => { const b = setBilgi(e); return `${b.s} ${b.sAd} × ${b.r} ${b.rAd}`; };
 function setKoy(e, s, r) { const b = onerilen(e.name); if (s === b.s && r === b.r) { delete e.o; e.sets = 3; e.reps = 8; } else { e.sets = s; e.reps = r; e.o = 1; } }
-const SETLER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], TEKRARLAR = [...Array(30)].map((_, i) => i + 1).concat(35, 40, 45, 50, 60, 75, 90, 100), SANIYELER = [10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120, 150, 180, 240, 300];
+const SETLER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], TEKRARLAR = [...Array(30)].map((_, i) => i + 1).concat(35, 40, 45, 50, 60, 75, 90, 100), DAKIKALAR = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90], SANIYELER = [10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120, 150, 180, 240, 300];
 const secenek = (l, v, ad) => (v && !l.includes(v) ? [...l, v].sort((a, b) => a - b) : l).map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${n} ${ad}</option>`).join('');
 // b: { s, r, sAd, rAd }; oz: kutulara eklenecek özellik (x yerine s ya da r gelir); bos: “Önerilen” seçeneği de olsun
-const setSecici = (b, oz, bos) => `<div class="setsec"><select ${oz('s')} aria-label="Set sayısı">${bos ? '<option value="">Set: önerilen</option>' : ''}${secenek(SETLER, b.s, b.sAd)}</select><span>×</span><select ${oz('r')} aria-label="${b.rAd === 'sn' ? 'Süre, saniye' : 'Tekrar sayısı'}">${bos ? `<option value="">${b.rAd === 'sn' ? 'Süre' : 'Tekrar'}: önerilen</option>` : ''}${secenek(b.rAd === 'sn' ? SANIYELER : TEKRARLAR, b.r, b.rAd)}</select></div>`;
+const setSecici = (b, oz, bos) => `<div class="setsec"><select ${oz('s')} aria-label="Set sayısı">${bos ? '<option value="">Set: önerilen</option>' : ''}${secenek(SETLER, b.s, b.sAd)}</select><span>×</span><select ${oz('r')} aria-label="${b.rAd === 'sn' ? 'Süre, saniye' : b.rAd === 'dk' ? 'Süre, dakika' : 'Tekrar sayısı'}">${bos ? `<option value="">${b.rAd === 'tekrar' ? 'Tekrar' : 'Süre'}: önerilen</option>` : ''}${secenek(b.rAd === 'sn' ? SANIYELER : b.rAd === 'dk' ? DAKIKALAR : TEKRARLAR, b.r, b.rAd)}</select></div>`;
 // günün özeti: hepsi aynıysa o sayı, değilse toplam set
 const setMetni = p => { const l = [...new Set(p.exercises.map(setYaz))]; return l.length === 1 ? l[0] : `toplam ${p.exercises.reduce((t, e) => t + setBilgi(e).s, 0)} ${pilatesMi(p) ? 'tur' : 'set'}`; };
 const setNotu = l => { const g = l.filter(p => p.type === 'strength'), n = g.filter(pilatesMi).length; return [n < g.length ? 'Set ve tekrar sayısı her hareketin altında yazar. Ağırlık hareketlerinde son setinde zorlanana kadar devam et.' : '', n ? 'Pilates hareketlerini yavaş yap: hepsini sırayla bir kez yapınca bir tur olur, kısa bir moladan sonra yeniden başla.' : ''].filter(Boolean).join(' '); };
@@ -683,7 +686,7 @@ function markCard(id, on) {
 // seçilen hareketleri hangi güne/günlere ekleyeceğini sorar
 function openAddTo(ids, onDone, ust) {
   const list = [...ids], days = new Set(); let set = 0, tekrar = 0, w = progWeek != null && progWeek < S.weeks.length ? progWeek : weekIdx(new Date());
-  const birim = () => list.every(id => SURELI.has(ANIM.D[id].en)) ? 'sn' : 'tekrar';
+  const birim = () => { const b = [...new Set(list.map(id => birimAdi(ANIM.D[id].en)))]; return b.length === 1 ? b[0] : 'tekrar'; };
   const draw = () => {
     openSheet(`<div class="grab"></div><h2>Programa ekle</h2>
       <div class="selist">${list.map(id => `<span class="chip">${esc(ANIM.D[id].name)}${list.length > 1 ? `<button data-act="addrm" data-id="${id}" aria-label="Çıkar">×</button>` : ''}</span>`).join('')}</div>
@@ -707,7 +710,7 @@ function openAddTo(ids, onDone, ust) {
         for (const id of list) {
           const d = ANIM.D[id];
           if (p.exercises.some(e => { const f = ANIM.find(e.name); return f && f.id === id; })) { var_++; continue; }
-          const e = ex(d.en || d.name), o = onerilen(e.name); setKoy(e, set || o.s, tekrar && o.rAd === birim() ? tekrar : o.r);
+          const e = ex(d.en || d.name), o = onerilen(e.name); const ayni = o.rAd === birim(); setKoy(e, set && (ayni || o.rAd !== 'dk') ? set : o.s, tekrar && ayni ? tekrar : o.r);
           p.exercises.push(e); n++;
         }
         S.weeks[w].days[i] = p;
@@ -887,7 +890,7 @@ document.addEventListener('click', async e => {
     case 'move': openMove(t.dataset.name, null, t.dataset.yer); break;
     case 'sethepsi': { // süreyle yapılanlarda yalnız set sayısı değişir
       const [w, g, j] = t.dataset.yer.split(',').map(Number), l = S.weeks[w].days[g].exercises, b = setBilgi(l[j]);
-      for (const e of l) { const o = onerilen(e.name); setKoy(e, b.s, o.rAd === b.rAd ? b.r : setBilgi(e).r); }
+      for (const e of l) { const o = onerilen(e.name); if ((o.rAd === 'dk') !== (b.rAd === 'dk')) continue; setKoy(e, b.s, o.rAd === b.rAd ? b.r : setBilgi(e).r); }
       save(); render(); toast(`Bütün hareketler ${setYaz(l[j])} oldu`); break;
     }
     case 'medya': INDIR.basla(true); break;
