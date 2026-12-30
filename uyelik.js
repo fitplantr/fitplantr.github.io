@@ -369,7 +369,7 @@ const UYE = (() => {
     const eski = dizi(d.gecmis).filter(g => gun.test(nes(g).son) && gun.test(g.rotStart) && dizi(g.weeks).length).slice(-12);
     if (eski.length) c.gecmis = eski.map(g => ({ son: g.son, weeks: haftalar(g.weeks), rotStart: g.rotStart }));
     if (gun.test(d.rotStart)) c.rotStart = d.rotStart;
-    for (const [k, l] of Object.entries(nes(d.log))) if (gun.test(k) && l && typeof l === 'object') c.log[k] = { status: ['done', 'missed'].includes(l.status) ? l.status : null, cardioMin: num(l.cardioMin), burned: bos(l.burned), minutes: bos(l.minutes), food: dizi(l.food).slice(0, 200).map(f => ({ n: yazi(nes(f).n, 120), kcal: num(nes(f).kcal), p: num(nes(f).p), c: num(nes(f).c), o: yazi(nes(f).o, 1) })), adim: num(l.adim), eg: dizi(l.eg).slice(0, 50).map(e => ({ t: yazi(nes(e).t, 20), n: yazi(nes(e).n, 40), dk: num(nes(e).dk), z: [0, 1, 2].includes(nes(e).z) ? e.z : 1, kcal: num(nes(e).kcal) })) };
+    for (const [k, l] of Object.entries(nes(d.log))) if (gun.test(k) && l && typeof l === 'object') c.log[k] = { status: ['done', 'missed'].includes(l.status) ? l.status : null, cardioMin: num(l.cardioMin), burned: bos(l.burned), minutes: bos(l.minutes), food: dizi(l.food).slice(0, 200).map(f => ({ n: yazi(nes(f).n, 120), kcal: num(nes(f).kcal), p: num(nes(f).p), c: num(nes(f).c), o: yazi(nes(f).o, 1) })), adim: num(l.adim), eg: dizi(l.eg).slice(0, 50).map(e => ({ t: yazi(nes(e).t, 20), n: yazi(nes(e).n, 40), dk: num(nes(e).dk), z: [0, 1, 2].includes(nes(e).z) ? e.z : 1, kcal: num(nes(e).kcal), ...(nes(e).e ? { e: 1 } : {}) })) };
     return hazirla(c);
   }
   let bak = null; // { u, d, ham (programın sunucudaki hali), acmamis, zaman, hazirProfil, hazirProgram, sekme, hafta, geri }

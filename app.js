@@ -7,7 +7,7 @@ const DAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cu
 const DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-const MET = { strength: 5.0, pilates: 3.0, cardio: 7.0 };
+const MET = { strength: 3.5, pilates: 3.0, cardio: 5.5 }; // set araları dahil bütün antrenmanın ortalaması
 const TYPE_COLOR = { cardio: '#0e7490', rest: '#4b4a63' };
 const STRENGTH_COLORS = ['#d91a55', '#2456f5', '#08804f', '#c2410c', '#7c2fe0', '#0e7490', '#a3216f'];
 // her kas grubunun kendi rengi (kütüphane, etiketler, hareket sayfası)
@@ -127,11 +127,12 @@ function vibrate(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (
 
 // ---------- kalori ----------
 const bmr = () => { const p = S.profile; return 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161); };
-// hareketlilik: [bazalın katı, ad, bu düzeyin içinde zaten sayılan günlük adım]
-const HAREKETLILIK = [[1.2, 'Çoğunlukla oturuyorum', 4000], [1.375, 'Ara sıra hareketliyim', 6000], [1.55, 'Günün çoğunda ayaktayım', 9000], [1.725, 'Bedenen çalışıyorum', 12000], [1.9, 'Çok ağır bedensel iş', 15000]];
+// hareketlilik: [kayıttaki değer, ad, bu düzeyin içinde zaten sayılan günlük adım, bazalın katı]
+// Yaygın katsayıların (1,375, 1,55 …) içinde spor da vardır. Spor burada ayrıca eklendiği için kat ondan düşüktür; kayıttaki değer eski üyeler bozulmasın diye aynı kaldı.
+const HAREKETLILIK = [[1.2, 'Çoğunlukla oturuyorum', 4000, 1.2], [1.375, 'Ara sıra hareketliyim', 6000, 1.3], [1.55, 'Günün çoğunda ayaktayım', 9000, 1.42], [1.725, 'Bedenen çalışıyorum', 12000, 1.55], [1.9, 'Çok ağır bedensel iş', 15000, 1.7]];
 const hareketlilik = () => HAREKETLILIK.find(h => h[0] === num(S.profile.activity)) || HAREKETLILIK[1];
 // spor dışındaki bütün gün: bazal metabolizma + günlük hareket
-const tdee = () => bmr() * hareketlilik()[0];
+const tdee = () => bmr() * hareketlilik()[3];
 // 18 yaşından küçükte ve kilosu boyuna göre zaten düşük olanda kalori açığı verilmez; hedef hiçbir zaman güvenli alt sınırın altına inmez
 const acikUygun = () => { const p = S.profile; return p.age >= 18 && p.weight / (p.height / 100) ** 2 >= 18.5; };
 const ACIK_YOK = 'Yaşın ya da kilon nedeniyle kalori açığı hesaplanmadı, hedefin kilonu koruyacak kadar. Kilo vermek istiyorsan bir uzmana danış.';
@@ -140,8 +141,9 @@ const targetKcal = () => {
   return Math.max(t, p.sex === 'f' ? 1200 : 1500);
 };
 const proteinTarget = () => S.profile.weight * (S.profile.goal === 'cut' ? 2.0 : 1.8);
-// dinlenirken yakılan ayrıca sayıldığı için yalnız onun üstüne eklenen kısım (MET − 1)
-const estimateBurn = (type, minutes) => (!minutes || type === 'rest') ? 0 : (MET[type] - 1) * S.profile.weight * minutes / 60;
+// spor yapılan dakikalarda günlük yaşam payı zaten sayılıyor, bu yüzden yalnız onun üstüne eklenen kısım
+const netKcal = (met, dk) => Math.max(0, met * S.profile.weight - tdee() / 24) * dk / 60;
+const estimateBurn = (type, minutes) => (!minutes || type === 'rest') ? 0 : netKcal(MET[type], minutes);
 function keytelPerMin(hr) { // Keytel ve ark. (2005)
   const p = S.profile;
   const v = p.sex === 'm' ? (-55.0969 + 0.6309 * hr + 0.1988 * p.weight + 0.2017 * p.age) / 4.184 : (-20.4022 + 0.4472 * hr - 0.1263 * p.weight + 0.074 * p.age) / 4.184;
@@ -268,7 +270,7 @@ function renderToday(v) {
     html += `<section class="card"><h3>Antrenmanın kalorisi</h3>
       <label class="f" for="burned">Saatinin gösterdiği aktif kalori</label>
       <div class="kalgir"><input id="burned" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${esc(l.burned ?? '')}" placeholder="Tahmini: ${fmt(estimateBurn(pilatesMi(plan) ? 'pilates' : plan.type, minutesFor(k)))} kcal" data-act="burned" data-onay="burnedok"><button class="btn primary" data-act="burnedok">Kaydet</button></div>
-      <p class="muted small" style="margin:8px 0 14px">${status !== 'done' ? 'Kaydedince antrenmanın “Gittim” olarak da işaretlenir.' : l.burned ? `${fmt(num(l.burned))} kcal bugün yakılana eklendi. Tahmine dönmek için kutuyu boşaltıp kaydet.` : `Tahmini ${fmt(antrenmanKcal(k))} kcal sayılıyor. Saatin farklı gösteriyorsa onu yaz.`}</p>
+      <p class="muted small" style="margin:8px 0 14px">${status !== 'done' ? 'Kaydedince antrenmanın “Gittim” olarak da işaretlenir.' : l.burned ? `${fmt(num(l.burned))} kcal bugün yakılana eklendi. Tahmine dönmek için kutuyu boşaltıp kaydet.` : `Tahmini ${fmt(antrenmanKcal(k))} kcal sayılıyor. Saatin farklı gösteriyorsa “aktif” kaloriyi yaz, “toplam” kaloriyi değil.`}</p>
       <button class="btn block" data-act="hr">${I.heart} Nabız cihazı bağla</button>
       <div id="hrBox"></div></section>`;
   }
@@ -350,7 +352,7 @@ const nabizYardimi = (baslik, aciklama) => openSheet(`<div class="grab"></div><h
     <button class="btn block" style="margin-top:8px" data-act="hrtum">Çevredeki bütün cihazları göster</button>
     <button class="btn block ghost" data-act="close" style="margin-top:4px">Kapat</button>`);
 const bluetoothYok = () => openSheet(`<div class="grab"></div><h2>Bu tarayıcı saate bağlanamıyor</h2><p class="muted">Nabız cihazına bağlanmak için uygulamayı Android telefonda <b>Chrome</b> ile aç. iPhone buna izin vermiyor.</p>
-  <p class="muted">Antrenman bitince saatinin gösterdiği kaloriyi “Saatinin gösterdiği kalori” alanına yazabilirsin.</p><button class="btn block primary" data-act="close">Tamam</button>`);
+  <p class="muted">Antrenman bitince saatinin gösterdiği aktif kaloriyi “Saatinin gösterdiği aktif kalori” alanına yazabilirsin.</p><button class="btn block primary" data-act="close">Tamam</button>`);
 // nabız verisini dinlemeye başlar; bağlantı koparsa aynı cihaz için yeniden çağrılır
 async function nabizDinle(device) {
   const sunucu = await device.gatt.connect();
@@ -359,7 +361,7 @@ async function nabizDinle(device) {
     if (HR.device !== device) return;
     const dv = ev.target.value, bpm = dv.getUint8(0) & 1 ? dv.getUint16(1, true) : dv.getUint8(1);
     const now = Date.now(), dtMin = (now - HR.lastT) / 60000; HR.lastT = now;
-    if (bpm > 0) { HR.bpm = bpm; HR.samples.push(bpm); HR.max = Math.max(HR.max, bpm); if (dtMin < 0.5) HR.kcal += keytelPerMin(bpm) * dtMin; }
+    if (bpm > 0) { HR.bpm = bpm; HR.samples.push(bpm); HR.max = Math.max(HR.max, bpm); if (dtMin < 0.5) HR.kcal += Math.max(0, keytelPerMin(bpm) - tdee() / 1440) * dtMin; }
     HR.avg = HR.samples.length ? HR.samples.reduce((a, b) => a + b, 0) / HR.samples.length : 0;
     renderHR();
   });
@@ -770,7 +772,7 @@ function renderSettings(v) {
   <section class="card"><h2>Akıllı saat ve adım</h2>
     <p class="muted small" style="margin-top:0">FitPlan bir web uygulaması olduğu için telefonun Sağlık verilerini kendiliğinden okuyamaz ve arka planda adım sayamaz. Şunları yapabilirsin:</p>
     <ol class="small muted" style="padding-left:18px;margin:0"><li style="margin-bottom:6px"><b>Canlı nabız:</b> Bugün ekranında “Nabız cihazı bağla” ile saatine bağlan (Android + Chrome). Saatte “nabız yayını” ayarı açık olmalı.</li>
-    <li style="margin-bottom:6px"><b>Elle giriş:</b> Antrenman sonunda saatin gösterdiği kaloriyi yaz; raporlar bu değeri kullanır.</li>
+    <li style="margin-bottom:6px"><b>Elle giriş:</b> Antrenman sonunda saatin gösterdiği aktif kaloriyi yaz; raporlar bu değeri kullanır.</li>
     <li><b>Adım:</b> Yakılan kalori kartındaki “Adım gir” ile günlük adımını yaz ya da yürürken sayacı başlat.</li></ol>
   </section>
   <section class="card"><h2>Veriler</h2>

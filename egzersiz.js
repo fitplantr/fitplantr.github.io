@@ -1,25 +1,25 @@
 'use strict';
 /* Günlük hareket: egzersiz kaydı, adım, canlı yakılan kalori ve motive edici geri bildirim.
    Kayıt: S.log[gün].eg = [{ t: tür kimliği, n: görünen ad, dk, z: tempo (0 hafif, 1 orta, 2 yoğun), kcal, e: 1 (kalori elle yazıldıysa) }], S.log[gün].adim = sayı.
-   Bazal metabolizma ile hareketlilik durumuna göre günlük hareket birlikte 24 saate bölünür. Bunlar ayrıca sayıldığı için egzersizin kalorisi yalnız onun ÜSTÜNE eklenen kısımdır: (MET − 1) × kilo × saat. */
+   Bazal metabolizma ile hareketlilik durumuna göre günlük hareket birlikte 24 saate bölünür. Bunlar ayrıca sayıldığı için egzersizin kalorisi yalnız onun ÜSTÜNE eklenen kısımdır (app.js netKcal). Elle yazılmayan kalori her seferinde yeniden hesaplanır. */
 const EGZ = (() => {
   // [kimlik, ad, renk, [hafif, orta, yoğun] MET, arama sözleri, dakikadaki adım]; MET değerleri: Fiziksel Aktivite Derlemesi (2011)
   const TUR = [
     ['yuruyus', 'Yürüyüş', '#08804f', [2.8, 3.5, 5], 'yurume tempolu gezinti', [80, 100, 120]],
     ['kosu', 'Koşu', '#d91a55', [7, 9.8, 11.8], 'kosma jogging kosu bandi', [150, 160, 170]],
     ['bant', 'Eğimli yürüyüş bandı', '#0e7490', [5.3, 6.5, 8], 'kosu bandi yokus', [90, 100, 110]],
-    ['bisiklet', 'Bisiklet', '#2456f5', [4, 6.8, 10], 'pedal'],
-    ['sabit', 'Kondisyon bisikleti', '#2456f5', [4.8, 6.8, 8.8], 'spinning salon bisiklet'],
+    ['bisiklet', 'Bisiklet', '#2456f5', [4, 5.8, 8], 'pedal'],
+    ['sabit', 'Kondisyon bisikleti', '#2456f5', [3.5, 4.8, 6.8], 'spinning salon bisiklet'],
     ['eliptik', 'Eliptik bisiklet', '#0e7490', [4, 5, 6.5], 'cross trainer'],
-    ['kurek', 'Kürek makinesi', '#0e7490', [4.8, 7, 8.5], 'rowing'],
-    ['merdiven', 'Merdiven çıkma', '#96600a', [4, 6.5, 8.8], 'stair basamak'],
+    ['kurek', 'Kürek makinesi', '#0e7490', [3.5, 4.8, 7], 'rowing'],
+    ['merdiven', 'Merdiven çıkma', '#96600a', [4, 6, 8.8], 'stair basamak'],
     ['ip', 'İp atlama', '#c2410c', [8.8, 11.8, 12.3], 'atlama ipi'],
-    ['yuzme', 'Yüzme', '#0e7490', [5.8, 7, 9.8], 'havuz deniz'],
+    ['yuzme', 'Yüzme', '#0e7490', [4.5, 5.8, 8.3], 'havuz deniz'],
     ['pilates', 'Pilates', '#a3216f', [2.5, 3, 3.8], 'mat reformer'],
     ['yoga', 'Yoga', '#7c2fe0', [2.5, 3, 4], 'meditasyon'],
     ['esneme', 'Esneme', '#7c2fe0', [2, 2.3, 2.8], 'stretching germe'],
-    ['agirlik', 'Ağırlık çalışması', '#17131f', [3.5, 5, 6], 'fitness halter dambil vucut gelistirme'],
-    ['hiit', 'HIIT ve fonksiyonel', '#c2410c', [4.3, 6.5, 8], 'crossfit tabata interval'],
+    ['agirlik', 'Ağırlık çalışması', '#17131f', [3, 3.5, 5], 'fitness halter dambil vucut gelistirme'],
+    ['hiit', 'HIIT ve fonksiyonel', '#c2410c', [4.3, 6, 8], 'crossfit tabata interval'],
     ['aerobik', 'Aerobik ve zumba', '#d91a55', [5, 6.5, 7.3], 'step grup dersi'],
     ['dans', 'Dans', '#a3216f', [3, 5, 7.8], 'halay'],
     ['boks', 'Boks ve kickboks', '#b3261e', [5.5, 7.8, 10.3], 'dovus muay thai karate'],
@@ -35,11 +35,12 @@ const EGZ = (() => {
   ].map(([id, ad, renk, met, ara, adim]) => ({ id, ad, renk, met, ara, adim }));
   const TEMPO = ['Hafif', 'Orta', 'Yoğun'], HAFTALIK = 150; // Dünya Sağlık Örgütü önerisi: haftada en az 150 dakika
   const bulTur = id => TUR.find(t => t.id === id) || TUR.at(-1);
-  const hesap = (t, z, dk) => Math.round((t.met[z] - 1) * S.profile.weight * dk / 60);
+  const hesap = (t, z, dk) => Math.round(netKcal(t.met[z], dk));
+  const kk = e => e.e ? num(e.kcal) : hesap(bulTur(e.t), e.z ?? 1, num(e.dk)); // kaydın kalorisi
   const liste = k => S.log[k]?.eg || [];
 
   // ---------- hesaplar ----------
-  const kcal = k => liste(k).reduce((a, e) => a + num(e.kcal), 0);
+  const kcal = k => liste(k).reduce((a, e) => a + kk(e), 0);
   const dakika = k => liste(k).reduce((a, e) => a + num(e.dk), 0);
   const adim = k => num(S.log[k]?.adim);
   const adimHedef = () => num(S.settings.adimHedef) || 8000;
@@ -67,7 +68,7 @@ const EGZ = (() => {
     alev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.500c-4 0-6.800-2.700-6.800-6.500 0-4.400 3.700-6.200 4.300-12 3.600 1.900 5.300 4.800 5 7.600.9-.4 1.500-1.200 1.700-2.200 1.700 1.700 2.600 4 2.600 6.300 0 4.100-2.800 6.800-6.800 6.800z"/></svg>',
     adim: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 3.500c2 0 3 2 3 4.500 0 2-.7 3.300-.9 5H5.300C5 11 4.200 9.800 4.200 7.600c0-2.400 1.400-4.100 3.300-4.100zM5.500 15.500h4c.2 2-.6 3.500-2 3.500s-2.200-1.500-2-3.500zM16.500 6c1.900 0 3.300 1.700 3.300 4.100 0 2.200-.8 3.400-1.100 5.400h-4.300c-.2-1.700-.9-3-.9-5C13.500 8 14.500 6 16.500 6zM14.500 18h4c.2 2-.6 3.500-2 3.500s-2.200-1.500-2-3.500z"/></svg>',
   };
-  const satir = (e, i, k) => { const t = bulTur(e.t); return `<div class="yk"><button class="grow" data-act="egduzenle" data-k="${k}" data-i="${i}" aria-label="${esc(e.n)} kaydını değiştir"><span class="ysad">${esc(e.n)}</span><small>${fmt(e.dk)} dakika${e.e ? '' : `, ${TEMPO[e.z ?? 1].toLocaleLowerCase('tr')} tempo`}</small></button><b style="color:color-mix(in srgb,${t.renk} 85%,black)">+${fmt(e.kcal)}</b><button class="ysil" data-act="egsil" data-k="${k}" data-i="${i}" aria-label="${esc(e.n)} sil">×</button></div>`; };
+  const satir = (e, i, k) => { const t = bulTur(e.t); return `<div class="yk"><button class="grow" data-act="egduzenle" data-k="${k}" data-i="${i}" aria-label="${esc(e.n)} kaydını değiştir"><span class="ysad">${esc(e.n)}</span><small>${fmt(e.dk)} dakika${e.e ? '' : `, ${TEMPO[e.z ?? 1].toLocaleLowerCase('tr')} tempo`}</small></button><b style="color:color-mix(in srgb,${t.renk} 85%,black)">+${fmt(kk(e))}</b><button class="ysil" data-act="egsil" data-k="${k}" data-i="${i}" aria-label="${esc(e.n)} sil">×</button></div>`; };
   const pay = (ad, deger, renk) => `<div style="--c:${renk}"><i></i>${ad}<b>${deger}</b></div>`;
   // günün yakılan kalorisi: bugünse dakikada bir kendiliğinden artar
   function kart(k) {
@@ -83,7 +84,7 @@ const EGZ = (() => {
       ${n ? `<div class="bar" style="margin-top:14px;--day:#08804f"><i style="width:${Math.min(100, n / h * 100)}%"></i></div><p class="muted small" style="margin:6px 0 0">${n >= h ? `Günlük ${fmt(h)} adım hedefini tamamladın.` : `Günlük ${fmt(h)} adım hedefine ${fmt(h - n)} adım kaldı.`}</p>` : ''}</section>`;
   }
   // takvimde ve yönetici ekranında o günün egzersizleri (yalnız okunur)
-  const ozet = (k, baslik) => liste(k).length ? `${baslik ? '<h3>Eklediği egzersizler</h3>' : ''}<div style="margin:${baslik ? '0 0 16px' : '12px 0 0'}">${liste(k).map(e => `<div class="li"><div class="grow" style="font-weight:600;overflow-wrap:anywhere">${esc(e.n)}<div class="muted small" style="font-weight:400">${fmt(e.dk)} dakika</div></div><b>+${fmt(e.kcal)} kcal</b></div>`).join('')}</div>` : '';
+  const ozet = (k, baslik) => liste(k).length ? `${baslik ? '<h3>Eklediği egzersizler</h3>' : ''}<div style="margin:${baslik ? '0 0 16px' : '12px 0 0'}">${liste(k).map(e => `<div class="li"><div class="grow" style="font-weight:600;overflow-wrap:anywhere">${esc(e.n)}<div class="muted small" style="font-weight:400">${fmt(e.dk)} dakika</div></div><b>+${fmt(kk(e))} kcal</b></div>`).join('')}</div>` : '';
   // haftalık hareket hedefi
   function haftaKarti() {
     const t = haftaDk(), s = ustUste();
@@ -130,7 +131,7 @@ const EGZ = (() => {
       <h3>Tempon nasıldı?</h3>
       <div class="seg" id="egTempo">${TEMPO.map((ad, z) => `<button class="${z === sec.z ? 'on' : ''}" aria-pressed="${z === sec.z}" data-act="egtempo" data-z="${z}">${ad}</button>`).join('')}</div>
       <div class="egkcal" style="--c:${t.renk}"><b id="egKcal">${fmt(secKcal())}</b> kcal<small id="egNot"></small></div>
-      <details class="elle" ${sec.elle ? 'open' : ''}><summary>Saatin kalori gösterdiyse onu yaz</summary><label class="f">Saatteki aktif kalori<input id="egElle" data-onay="egkaydet" enterkeyhint="done" inputmode="numeric" value="${esc(sec.elle ?? '')}" placeholder="Boş bırakırsan tahmin kullanılır"></label></details>
+      <details class="elle" ${sec.elle ? 'open' : ''}><summary>Saatin kalori gösterdiyse “aktif” olanı yaz</summary><label class="f">Saatteki aktif kalori<input id="egElle" data-onay="egkaydet" enterkeyhint="done" inputmode="numeric" value="${esc(sec.elle ?? '')}" placeholder="Boş bırakırsan tahmin kullanılır"></label></details>
       <div class="pickfoot"><button class="btn block primary" data-act="egkaydet">${yeni ? 'Kaydet' : 'Değişikliği kaydet'}</button>${yeni ? '' : `<button class="btn block ghost" style="margin-top:6px;color:var(--bad)" data-act="egsil" data-k="${gun}" data-i="${sec.i}">Bu kaydı sil</button>`}</div>`, yeni ? () => ac(gun) : null);
     $('#egDk').addEventListener('input', e => { sec.dk = Math.min(1440, num(e.target.value)); yenile(); });
     $('#egElle').addEventListener('input', e => { sec.elle = e.target.value.trim(); yenile(); });
