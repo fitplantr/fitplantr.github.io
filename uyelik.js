@@ -296,7 +296,7 @@ const UYE = (() => {
     if (window.fpKur && !uygulamada()) return `<section class="card"><h3>FitPlan’ı telefonuna ekle</h3><p class="muted small" style="margin:0 0 12px">Ana ekranından tek dokunuşla açılır, internetsiz de çalışır.</p>${kurDugmesi()}</section>`;
     const d = bildirimDurumu(); if ((d !== 'default' && d !== 'kur') || localStorage.getItem(SONRA)) return '';
     return `<section class="card"><h3>${d === 'kur' ? 'Uygulamayı ana ekrana ekle' : 'Salon duyurularını kaçırma'}</h3>
-      <p class="muted small" style="margin:0 0 12px">${d === 'kur' ? 'Tek dokunuşla açılır, internetsiz de çalışır ve salon duyuruları telefonuna düşer.' : 'Bildirimleri açarsan duyurular uygulama kapalıyken de telefonuna düşer.'}</p>
+      <p class="muted small" style="margin:0 0 12px">${d === 'kur' ? 'Tek dokunuşla açılır, internetsiz de çalışır; salon duyuruları ve antrenman hatırlatmaları telefonuna düşer.' : 'Bildirimleri açarsan duyurular ve antrenman hatırlatmaları uygulama kapalıyken de telefonuna düşer.'}</p>
       <div class="grid2"><button class="btn" data-act="ubsonra">Şimdi değil</button>${d === 'kur' ? '<button class="btn primary" data-act="ukur">Nasıl eklenir?</button>' : '<button class="btn primary" data-act="perm">Bildirimleri aç</button>'}</div></section>`;
   }
 
@@ -333,7 +333,7 @@ const UYE = (() => {
   function panel(v) {
     if (!oturum?.uye.yonetici) { go('today'); return; }
     v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Yönetici paneli</h2><div class="muted small">Değerlerini görmek ve programını düzenlemek için üyeye dokun.</div></div>
-      <div class="grid2" style="margin-bottom:14px"><button class="btn primary" data-act="uyeni">+ Yeni üye</button><button class="btn" data-act="ubildirim">${I.bell} Bildirim gönder</button></div><button class="btn block" style="margin:-4px 0 14px" data-act="utoplu">Programları topluca kaldır</button><div id="uozet"></div>
+      <div class="grid2" style="margin-bottom:14px"><button class="btn primary" data-act="uyeni">+ Yeni üye</button><button class="btn" data-act="ubildirim">${I.bell} Bildirim gönder</button></div><button class="btn block" style="margin:-4px 0 10px" data-act="uoto">Otomatik bildirimler</button><button class="btn block" style="margin:0 0 14px" data-act="utoplu">Programları topluca kaldır</button><div id="uozet"></div>
       <input id="uara" placeholder="Üye ara…" aria-label="Üye ara" value="${esc(arama)}" autocomplete="off" style="margin-bottom:10px"><div id="uliste"></div>`;
     $('#uara').addEventListener('input', e => { arama = e.target.value; listeCiz(); });
     listeCiz(); listeGetir();
@@ -582,7 +582,49 @@ const UYE = (() => {
     if (!r.hata) bgecmis = r.bildirimler;
     if (!y || r.hata || !r.bildirimler.length) return;
     const saat = z => { const d = new Date(z); return `${fmtDate(d)} ${pad(d.getHours())}.${pad(d.getMinutes())}`; };
-    y.innerHTML = `<h3>Son gönderilenler</h3>${r.bildirimler.map(b => `<div class="bgecmis"><b>${esc(b.baslik)}</b><p>${esc(b.metin)}</p><small>${saat(b.zaman)}, ${b.kime ? esc(b.kime) : 'herkese'}, ${b.ulasan == null ? 'sonuç bilinmiyor' : `${b.telefon} telefondan ${b.ulasan} tanesine iletildi`}</small></div>`).join('')}`;
+    y.innerHTML = `<h3>Son gönderilenler</h3>${r.bildirimler.map(b => `<div class="bgecmis"><b>${esc(b.baslik)}</b><p>${esc(b.metin)}</p><small>${saat(b.zaman)}, ${b.kime ? esc(b.kime) : 'herkese'}${b.oto ? ', otomatik' : ''}, ${b.ulasan == null ? 'sonuç bilinmiyor' : `${b.telefon} telefondan ${b.ulasan} tanesine iletildi`}</small></div>`).join('')}`;
+  }
+  // ---------- otomatik bildirimler ----------
+  // Kime ne yazılacağını sunucudaki "bildirim" işlevi üyenin kayıtlarına bakarak seçer (sunucu/bildirim.ts, oner). Kişi başına günde en çok bir bildirim gider.
+  let oto = null; // { acik, saat, l: [{ u, durum, sebep, baslik, metin, gonder, telefon, bekle }] }
+  const OTO_RENK = { ozledik: '#2456f5', cokozledik: '#2456f5', baslamadi: '#7c2fe0', programsiz: '#7c2fe0', bugun: '#c2410c', hafta: '#b45309', rozet: '#b45309', beslenme: '#08804f' };
+  async function otoSayfasi() {
+    openSheet('<div class="grab"></div><h2>Otomatik bildirimler</h2><p class="muted" id="otoDurum" role="status">Üyelerin durumuna bakılıyor…</p>');
+    const [a, l, r] = await Promise.all([cagir('fp_oto', { p_oturum: oturum.anahtar }), cagir('fp_uyeler', { p_oturum: oturum.anahtar }), iste('functions/v1/bildirim', { islem: 'oneri', oturum: oturum.anahtar }, 30000)]);
+    const h = a.hata || l.hata || r.hata; if (!$('#otoDurum')) return;
+    if (h || !r.oneriler) { if (!yoneticiHatasi(h)) $('#otoDurum').outerHTML = `<p>${mesaj(h)}</p><button class="btn block primary" data-act="uoto">Tekrar dene</button>`; return; }
+    liste = l.uyeler; oto = { acik: a.acik, saat: a.saat, l: r.oneriler.map(o => ({ ...o, u: liste.find(u => u.id === o.id) })).filter(o => o.u) }; otoCiz();
+  }
+  const otoGidecek = () => oto.l.filter(o => o.gonder && o.telefon);
+  function otoCiz() {
+    const ad = o => `${esc(o.u.ad)} ${esc(o.u.soyad)}`, git = otoGidecek(), kapali = oto.l.filter(o => o.gonder && !o.telefon), yok = oto.l.filter(o => !o.gonder), renk = o => OTO_RENK[o.durum] || '#6a6787';
+    const saat = n => `${pad(n)}.00`, yer = $('#otoKart') ? $('#sheet').scrollTop : 0;
+    $('#sheet').innerHTML = `<div class="grab"></div><h2>Otomatik bildirimler</h2>
+      <p class="muted small" style="margin-top:0">Antrenman günü gelene hatırlatma, ara verene “seni özledik”, haftasını bitirene tebrik gider. Kişi başına günde en çok bir bildirim. Uzun süre gelmeyene giderek daha seyrek yazılır.</p>
+      <div id="otoKart"><div class="seg" style="margin-bottom:12px">${[[0, 'Kapalı'], [1, 'Açık']].map(([v, t]) => `<button class="${+oto.acik === v ? 'on' : ''}" aria-pressed="${+oto.acik === v}" data-act="uotoac" data-v="${v}">${t}</button>`).join('')}</div>
+      <label class="f" for="otoSaat">Her gün saat kaçta gitsin?<select id="otoSaat">${Array.from({ length: 13 }, (x, i) => i + 9).map(n => `<option value="${n}" ${n === oto.saat ? 'selected' : ''}>${saat(n)}</option>`).join('')}</select></label>
+      <p class="note" style="margin:0 0 18px">${oto.acik ? `Açık. Her gün ${saat(oto.saat)} civarında kendiliğinden gider.` : 'Kapalı. Açana kadar kendiliğinden hiçbir şey gitmez.'}</p></div>
+      <h3>Bugün yazılacaklar (${git.length})</h3>
+      ${git.length ? `<p class="muted small" style="margin:0 0 10px">Mesajı değiştirip kendin göndermek için dokun.</p>${git.map(o => `<button class="hmesaj" style="--c:${renk(o)}" data-act="uotosec" data-id="${o.id}"><em>${ad(o)}: ${esc(o.sebep)}</em><b>${esc(o.baslik)}</b><span>${esc(o.metin)}</span></button>`).join('')}
+        <button class="btn block primary" style="margin:12px 0 0" data-act="uotosimdi">${git.length} kişiye şimdi gönder</button>` : '<p class="muted small">Bugün bildirim gönderilecek kimse yok.</p>'}
+      ${kapali.length ? `<h3 style="margin-top:22px">Bildirimi kapalı olanlar (${kapali.length})</h3><p class="muted small" style="margin:0 0 6px">Uygulamada “Bildirimleri aç” demedikleri için bildirim gitmez. İstersen WhatsApp’tan yaz.</p>${kapali.map(o => `<div class="tsatir"><span class="grow"><b>${ad(o)}</b><small>${esc(o.sebep)}</small></span><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${o.baslik}\n${o.metin}`)}">WhatsApp</a></div>`).join('')}` : ''}
+      ${yok.length ? `<details class="dokum" style="margin-top:18px"><summary>Bugün yazılmayacaklar (${yok.length})</summary>${yok.map(o => `<div class="tsatir"><span class="grow"><b>${ad(o)}</b><small>${esc(o.durum === 'duzenli' ? o.sebep : `${o.sebep}. ${o.bekle}`)}</small></span></div>`).join('')}</details>` : ''}
+      <button class="btn block" style="margin-top:18px" data-act="close">Kapat</button>`;
+    $('#sheet').scrollTop = yer;
+    $('#otoSaat').addEventListener('change', e => otoAyar({ p_saat: +e.target.value }));
+  }
+  async function otoAyar(d) {
+    $$('#otoKart button, #otoKart select').forEach(e => { e.disabled = true; });
+    const r = await cagir('fp_oto', { p_oturum: oturum.anahtar, ...d });
+    if (r.hata) { if (yoneticiHatasi(r.hata)) return; toast(r.hata === 'ag' ? 'Kaydedilemedi. İnternetini kontrol edip tekrar dene.' : mesaj(r.hata)); } else { oto.acik = r.acik; oto.saat = r.saat; toast('p_acik' in d ? (r.acik ? 'Otomatik bildirimler açıldı' : 'Otomatik bildirimler kapatıldı') : 'Saat kaydedildi'); }
+    if ($('#otoKart')) otoCiz();
+  }
+  async function otoSimdi(t) {
+    const git = otoGidecek(); if (!confirm(`${git.length} kişiye kendi mesajı şimdi gidecek ve geri alınamaz:\n${git.map(o => `${o.u.ad} ${o.u.soyad}`).join(', ')}\n\nBugün bu kişilere başka otomatik bildirim gitmez. Gönderilsin mi?`)) return;
+    t.disabled = true; t.textContent = 'Gönderiliyor…';
+    const r = await iste('functions/v1/bildirim', { islem: 'simdi', oturum: oturum.anahtar }, 90000);
+    if (r.hata) { if (yoneticiHatasi(r.hata)) return; toast(r.hata === 'ag' ? 'Yanıt alınamadı. Aynı kişiye bugün ikinci kez gitmez, yeniden deneyebilirsin.' : mesaj(r.hata)); } else toast(r.kisi ? `${r.kisi} kişiye iletildi` : 'Hiçbir telefona iletilemedi');
+    if (t.isConnected) otoSayfasi();
   }
   // hazır mesajlar: dokununca gönderme ekranına yazılır, orada değiştirilebilir
   function hazirMesajlar(ilk) {
@@ -626,6 +668,10 @@ const UYE = (() => {
       case 'upanel': closeSheet(); go('admin'); break;
       case 'uyeni': uyeSayfasi(); break;
       case 'ubildirim': taslak = {}; bildirimSayfasi(t.dataset.id); break;
+      case 'uoto': otoSayfasi(); break;
+      case 'uotoac': if (+oto.acik !== +t.dataset.v) otoAyar({ p_acik: t.dataset.v === '1' }); break;
+      case 'uotosec': { const o = oto.l.find(x => x.id === t.dataset.id); taslak = { baslik: o.baslik, metin: o.metin }; bildirimSayfasi(o.id); break; }
+      case 'uotosimdi': otoSimdi(t); break;
       case 'utoplu': topluSayfasi(); break;
       case 'utoplusil': topluKaldir(t); break;
       case 'ubhazir': hazirMesajlar(true); break;

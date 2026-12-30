@@ -757,9 +757,10 @@ function renderSettings(v) {
     <p class="muted tiny" style="margin:12px 0 0">Hedef kadınlarda 1.200, erkeklerde 1.500 kcal altına inmez. Antrenman ve egzersizlerin buna ayrıca eklenir, burada sayma. Mifflin-St Jeor formülüyle hesaplanan bir tahmindir; tıbbi öneri değildir.</p>
   </section>
   <section class="card"><h2>Bildirimler</h2>
-    <p class="muted small" style="margin-top:0">${izin === 'kur' ? 'iPhone’da bildirim almak için önce uygulamayı ana ekrana ekle ve oradan aç.' : izin === 'denied' ? 'Bildirimler engellenmiş. Telefonunun ayarlarından FitPlan ya da Chrome bildirimlerine izin ver.' : izin === 'yok' ? 'Bu tarayıcı bildirim almıyor.' : 'Salondan gelen duyurular, uygulama kapalıyken de telefonuna düşer.'}</p>
+    <p class="muted small" style="margin-top:0">${izin === 'kur' ? 'iPhone’da bildirim almak için önce uygulamayı ana ekrana ekle ve oradan aç.' : izin === 'denied' ? 'Bildirimler engellenmiş. Telefonunun ayarlarından FitPlan ya da Chrome bildirimlerine izin ver.' : izin === 'yok' ? 'Bu tarayıcı bildirim almıyor.' : 'Salondan gelen duyurular ve antrenman hatırlatmaları, uygulama kapalıyken de telefonuna düşer.'}</p>
     ${izin === 'kur' ? '<button class="btn block primary" data-act="ukur">Nasıl eklenir?</button>' : ''}
     ${izin === 'default' || izin === 'granted' ? `<button class="btn block ${izin === 'default' ? 'primary' : ''}" data-act="perm">${I.bell} ${izin === 'granted' ? 'Bildirimler açık (dene)' : 'Bildirimleri aç'}</button>` : ''}
+    ${izin === 'granted' ? `<div style="font-weight:700;margin:16px 0 8px">Antrenman hatırlatmaları</div><div class="seg" style="margin:0">${[[1, 'Açık'], [0, 'Kapalı']].map(([d, t]) => `<button class="${(st.hatirlat !== false) === !!d ? 'on' : ''}" aria-pressed="${(st.hatirlat !== false) === !!d}" data-act="hatirlat" data-v="${d}">${t}</button>`).join('')}</div><p class="muted small" style="margin:8px 0 0">Durumuna göre günde en çok bir hatırlatma gelir. Kapatırsan yalnız salon duyuruları gelir.</p>` : ''}
     <hr>
     <label class="f">Antrenman saati<input type="time" id="remindTime" value="${esc(st.remindTime)}"></label>
     <div style="font-weight:700;margin-bottom:4px">Telefon takvimine ekle (önerilen)</div>
@@ -950,6 +951,7 @@ document.addEventListener('click', async e => {
     case 'libgrp': libGroup = t.dataset.g; render(); break;
     case 'libopen': openMove(null, t.dataset.id); break;
     case 'track': trackMode = t.dataset.v; render(); break;
+    case 'hatirlat': S.settings.hatirlat = t.dataset.v === '1'; save(); render(); toast(S.settings.hatirlat ? 'Hatırlatmalar açık' : 'Hatırlatmalar kapalı'); break;
     case 'tema': try { localStorage.setItem('fitplan.tema', t.dataset.v); } catch (e) {} TEMA.uygula(); render(); break;
     case 'haftarapor': trackMode = 'week'; repAnchor = new Date(); go('track'); break;
     case 'exadd': editDay.ctx.exadd(); break;

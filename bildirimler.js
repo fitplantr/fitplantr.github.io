@@ -1,5 +1,5 @@
 'use strict';
-/* Yöneticinin üyelere gönderebileceği hazır bildirimler. Seçilince gönderme ekranına yazılır; göndermeden önce değiştirilebilir.
+/* Yöneticinin üyelere kendisinin gönderebileceği hazır bildirimler. Üyenin durumuna göre kendiliğinden gidenler sunucudadır (fitplan-studio/sunucu/bildirim.ts, SOZ). Seçilince gönderme ekranına yazılır; göndermeden önce değiştirilebilir.
    Başlık en çok 60, mesaj en çok 400 harf olabilir. Mesajlar herkese gidebildiği için cinsiyet ve kilo yorumu içermez. */
 const HAZIR_BILDIRIM = [
   ['Motivasyon', '#d91a55', [
