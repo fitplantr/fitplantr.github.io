@@ -1,7 +1,7 @@
 'use strict';
 /* Günlük hareket: egzersiz kaydı, adım, canlı yakılan kalori ve motive edici geri bildirim.
    Kayıt: S.log[gün].eg = [{ t: tür kimliği, n: görünen ad, dk, z: tempo (0 hafif, 1 orta, 2 yoğun), kcal, e: 1 (kalori elle yazıldıysa) }], S.log[gün].adim = sayı.
-   Bazal metabolizma 24 saate bölünüp ayrıca sayıldığı için egzersizin kalorisi yalnız onun ÜSTÜNE eklenen kısımdır: (MET − 1) × kilo × saat. */
+   Bazal metabolizma ile hareketlilik durumuna göre günlük hareket birlikte 24 saate bölünür. Bunlar ayrıca sayıldığı için egzersizin kalorisi yalnız onun ÜSTÜNE eklenen kısımdır: (MET − 1) × kilo × saat. */
 const EGZ = (() => {
   // [kimlik, ad, renk, [hafif, orta, yoğun] MET, arama sözleri, dakikadaki adım]; MET değerleri: Fiziksel Aktivite Derlemesi (2011)
   const TUR = [
@@ -44,16 +44,19 @@ const EGZ = (() => {
   const adim = k => num(S.log[k]?.adim);
   const adimHedef = () => num(S.settings.adimHedef) || 8000;
   const km = n => n * S.profile.height * 0.414 / 100000;
-  // yürüyerek yakılan, bazalın üstüne: her km'de kilo başına yaklaşık yarım kcal. Kaydedilen yürüyüş, koşu ve kardiyo iki kez sayılmaz.
+  const yuruKcal = n => km(n) * S.profile.weight * 0.5; // dinlenmenin üstüne: her km'de kilo başına yaklaşık yarım kcal
+  // günlük harekete eklenen adım kalorisi: hareketlilik düzeyinin içindeki adımlar ile kaydedilen yürüyüş, koşu ve kardiyo iki kez sayılmaz
   function adimKcal(k) {
     const l = S.log[k]; if (!adim(k)) return 0;
     let sayilan = liste(k).reduce((a, e) => a + (bulTur(e.t).adim?.[e.z ?? 1] || 0) * num(e.dk), 0);
     if (l.status === 'done' && planFor(fromKey(k)).type === 'cardio') sayilan += 110 * minutesFor(k);
-    return km(Math.max(0, adim(k) - sayilan)) * S.profile.weight * 0.5;
+    return yuruKcal(Math.max(0, adim(k) - sayilan - hareketlilik()[2]));
   }
   const gecenDk = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
-  const bazal = k => k > todayKey() ? 0 : k < todayKey() ? bmr() : bmr() * gecenDk() / 1440;
-  const toplam = k => bazal(k) + burnedFor(k);
+  const gecen = k => k > todayKey() ? 0 : k < todayKey() ? 1 : gecenDk() / 1440; // günün geçen kısmı
+  const bazal = k => bmr() * gecen(k);
+  const gunluk = k => (tdee() - bmr()) * gecen(k); // spor dışındaki günlük hareket
+  const toplam = k => bazal(k) + gunluk(k) + burnedFor(k);
   const hareketDk = k => dakika(k) + (S.log[k]?.status === 'done' ? minutesFor(k) : 0);
   const haftaDk = (d = new Date()) => { const s = startOfWeek(d); return [0, 1, 2, 3, 4, 5, 6].reduce((a, n) => a + hareketDk(keyOf(addDays(s, n))), 0); };
   const hareketli = k => hareketDk(k) > 0 || adim(k) >= adimHedef();
@@ -71,8 +74,10 @@ const EGZ = (() => {
     const bugun = k === todayKey(), l = S.log[k] || {}, a = antrenmanKcal(k), e = kcal(k), ad = adimKcal(k), n = adim(k), h = adimHedef();
     return `<section class="card" id="yakKart" data-k="${k}"><div class="row between"><h3 style="margin:0">Yakılan kalori</h3>${bugun ? '<span class="canli">Canlı</span>' : ''}</div>
       <div class="yaksayi"><b id="yakSayi">${fmt(toplam(k))}</b> kcal</div>
-      <p class="muted small" style="margin:0 0 12px">${bugun ? `Vücudun dinlenirken dakikada ${fmt1(bmr() / 1440)} kcal yakar. Gün sonu tahmini: <b id="yakSon">${fmt(bmr() + a + e + ad)}</b> kcal` : 'Bütün günün toplamı'}</p>
-      <div class="klist" style="margin-bottom:14px">${pay('Bazal metabolizma', `<span id="yakBazal">${fmt(bazal(k))}</span>`, '#7c2fe0')}${a ? pay('Antrenman', '+' + fmt(a), '#d91a55') : ''}${pay('Egzersiz', e ? '+' + fmt(e) : '0', '#ff6b2c')}${pay(`Adım${n ? ` (${fmt(n)})` : ''}`, ad ? '+' + fmt(ad) : '0', '#08804f')}</div>
+      <p class="muted small" style="margin:0 0 12px">${bugun ? `Spor dışında saatte yaklaşık ${fmt(tdee() / 24)} kcal yakıyorsun. Gün sonu tahmini: <b id="yakSon">${fmt(tdee() + a + e + ad)}</b> kcal` : 'Bütün günün toplamı'}</p>
+      <div class="klist" style="margin-bottom:14px">${pay('Bazal metabolizma', `<span id="yakBazal">${fmt(bazal(k))}</span>`, '#7c2fe0')}${pay('Günlük hareket', `<span id="yakGunluk">+${fmt(gunluk(k))}</span>`, '#2456f5')}${a ? pay('Antrenman', '+' + fmt(a), '#d91a55') : ''}${pay('Egzersiz', e ? '+' + fmt(e) : '0', '#ff6b2c')}${pay(`Adım${n ? ` (${fmt(n)})` : ''}`, ad ? '+' + fmt(ad) : '0', '#08804f')}</div>
+      ${n && !ad ? `<p class="muted small" style="margin:0 0 14px">Adımların günlük hareketinin içinde sayılıyor. ${fmt(hareketlilik()[2])} adımdan fazlası ayrıca eklenir.</p>` : ''}
+      <button class="hdurum" data-act="gotab" data-tab="settings"><span>Hareketliliğin: <b>${hareketlilik()[1]}</b></span><em>Değiştir</em></button>
       ${liste(k).map((x, i) => satir(x, i, k)).join('')}
       <div class="grid2" style="margin-top:${liste(k).length ? 8 : 0}px"><button class="btn primary" data-act="egekle" data-k="${k}">Egzersiz ekle</button><button class="btn" data-act="adimac" data-k="${k}">${n ? 'Adımı güncelle' : 'Adım gir'}</button></div>
       ${n ? `<div class="bar" style="margin-top:14px;--day:#08804f"><i style="width:${Math.min(100, n / h * 100)}%"></i></div><p class="muted small" style="margin:6px 0 0">${n >= h ? `Günlük ${fmt(h)} adım hedefini tamamladın.` : `Günlük ${fmt(h)} adım hedefine ${fmt(h - n)} adım kaldı.`}</p>` : ''}</section>`;
@@ -93,7 +98,7 @@ const EGZ = (() => {
     if (sonGun !== todayKey()) { sonGun = todayKey(); if (!$('#sheet').classList.contains('open') && TAB !== 'admin') render(); return; } // gece yarısı yeni güne geç
     const c = $('#yakKart'); if (!c || c.dataset.k !== todayKey()) return;
     const k = c.dataset.k, t = fmt(toplam(k)), s = $('#yakSayi'); if (s.textContent === t) return;
-    s.textContent = t; $('#yakBazal').textContent = fmt(bazal(k)); const y = $('#yakOzet'); if (y) y.textContent = t;
+    s.textContent = t; $('#yakBazal').textContent = fmt(bazal(k)); $('#yakGunluk').textContent = '+' + fmt(gunluk(k)); const y = $('#yakOzet'); if (y) y.textContent = t;
   }, 5000);
 
   // ---------- egzersiz ekleme ----------
@@ -190,14 +195,14 @@ const EGZ = (() => {
       <label class="f">Günlük adım hedefin<select id="adimHedef">${[4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000].map(h => `<option value="${h}" ${h === adimHedef() ? 'selected' : ''}>${fmt(h)} adım</option>`).join('')}</select></label>
       <button class="btn block primary" data-act="adimkaydet">Kaydet</button>
       ${bugun && 'DeviceMotionEvent' in window ? `<hr><h3>Yürüyüşe mi çıkıyorsun?</h3><p class="muted small" style="margin:0 0 12px">Sayaç adımlarını telefonun hareketinden sayar. Uygulama açık kaldığı sürece çalışır; ekranı kapatırsan durur.</p><button class="btn block" data-act="adimsay">Yürüyüş sayacını başlat</button>` : ''}`);
-    const yaz = () => { const x = sayiOku($('#adimSayi').value); $('#adimNot').textContent = x ? `Yaklaşık ${fmt1(km(x))} km. Kaydettiğin yürüyüş, koşu ve kardiyo iki kez sayılmaz.` : 'Adımların bazal metabolizmanın üstüne kalori olarak eklenir.'; };
+    const yaz = () => { const x = sayiOku($('#adimSayi').value); $('#adimNot').textContent = x ? `Yaklaşık ${fmt1(km(x))} km, ${fmt(yuruKcal(x))} kcal. İlk ${fmt(hareketlilik()[2])} adım günlük hareketinin içinde zaten sayılır, fazlası yakılana eklenir.` : `Günde ${fmt(hareketlilik()[2])} adımdan fazlası yakılan kalorine eklenir.`; };
     $('#adimSayi').addEventListener('input', yaz); yaz();
     $('#adimHedef').addEventListener('change', e => { S.settings.adimHedef = +e.target.value; save(); });
   }
   const sayiOku = v => Math.min(100000, parseInt(String(v).replace(/\D/g, ''), 10) || 0); // “6.500” da yazılabilir
   function adimYaz(k, n, sessiz) {
     const once = adim(k), l = dayLog(k, true), h = adimHedef(); l.adim = n || null; save(); if (sessiz) return; render();
-    if (n >= h && once < h) kutla(['Adım hedefin tamam!', `${fmt(n)} adımla günlük ${fmt(h)} adım hedefini geçtin.`], [[fmt(n), 'adım', '#08804f'], [fmt1(km(n)), 'km', '#2456f5'], [fmt(adimKcal(k)), 'kcal', '#d9480f']], SIM.adim);
+    if (n >= h && once < h) kutla(['Adım hedefin tamam!', `${fmt(n)} adımla günlük ${fmt(h)} adım hedefini geçtin.`], [[fmt(n), 'adım', '#08804f'], [fmt1(km(n)), 'km', '#2456f5'], [fmt(yuruKcal(n)), 'kcal', '#d9480f']], SIM.adim);
     else { closeSheet(); toast(n > once ? rast([`${fmt(n)} adım. Hedefine ${fmt(Math.max(0, h - n))} kaldı`, `Güzel, ${fmt1(km(n))} km yürüdün`]) : 'Adım kaydedildi'); }
   }
   /* Adım algılama: ivmenin büyüklüğünden yerçekimi süzülür, yürüyüşteki inip çıkmalar sayılır.
@@ -255,5 +260,5 @@ const EGZ = (() => {
     }
     return false;
   }
-  return { TUR, kcal, dakika, adim, adimKcal, bazal, toplam, liste, kart, ozet, haftaKarti, haftaDk, antrenmanBitti, algilayici, hesap, bulTur, tikla };
+  return { TUR, kcal, dakika, adim, adimKcal, bazal, gunluk, toplam, liste, kart, ozet, haftaKarti, haftaDk, antrenmanBitti, algilayici, hesap, bulTur, tikla };
 })();

@@ -333,7 +333,7 @@ const UYE = (() => {
   function panel(v) {
     if (!oturum?.uye.yonetici) { go('today'); return; }
     v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Yönetici paneli</h2><div class="muted small">Değerlerini görmek ve programını düzenlemek için üyeye dokun.</div></div>
-      <div class="grid2" style="margin-bottom:14px"><button class="btn primary" data-act="uyeni">+ Yeni üye</button><button class="btn" data-act="ubildirim">${I.bell} Bildirim gönder</button></div><div id="uozet"></div>
+      <div class="grid2" style="margin-bottom:14px"><button class="btn primary" data-act="uyeni">+ Yeni üye</button><button class="btn" data-act="ubildirim">${I.bell} Bildirim gönder</button></div><button class="btn block" style="margin:-4px 0 14px" data-act="utoplu">Programları topluca kaldır</button><div id="uozet"></div>
       <input id="uara" placeholder="Üye ara…" aria-label="Üye ara" value="${esc(arama)}" autocomplete="off" style="margin-bottom:10px"><div id="uliste"></div>`;
     $('#uara').addEventListener('input', e => { arama = e.target.value; listeCiz(); });
     listeCiz(); listeGetir();
@@ -399,6 +399,47 @@ const UYE = (() => {
     b.d = yeni; b.ham = yeni.weeks; b.hazirProgram = false;
     toast('Program kaydedildi. Üye uygulamayı açınca görecek.'); return true;
   }
+  // ---------- programları topluca kaldırma ----------
+  // Yalnız program boşaltılır. Eskisi üyenin geçmişinde kalır: raporlar bozulmaz ve üyenin sayfasından “Önceki programa dön” ile geri alınabilir.
+  let toplu = null; // [{ u, d (ayıklanmış kayıt), ham (programın sunucudaki hali), hazir (hazır program adı), sil }]
+  async function topluSayfasi() {
+    openSheet('<div class="grab"></div><h2>Programları topluca kaldır</h2><p class="muted" id="topluDurum" role="status">Üyelerin programlarına bakılıyor…</p>');
+    const r = await cagir('fp_uyeler', { p_oturum: oturum.anahtar }); if (r.hata) { if (!yoneticiHatasi(r.hata) && $('#topluDurum')) $('#topluDurum').textContent = mesaj(r.hata); return; }
+    liste = r.uyeler; const sira = liste.filter(u => !u.yonetici), l = []; let hata = 0;
+    await Promise.all([0, 1, 2, 3].map(async () => { for (let u; (u = sira.shift());) {
+      const k = await cagir('fp_uye_kayit', { p_oturum: oturum.anahtar, p_id: u.id }); if (k.hata) { hata++; continue; }
+      const v = ayikla(k.veri || {}); if (!k.veri || programsiz(v.weeks)) continue;
+      const hazir = HAZIR.suanki(v.weeks)?.ad || ''; l.push({ u, d: v, ham: k.veri.weeks ?? null, hazir, sil: !hazir });
+    } }));
+    if (!$('#topluDurum')) return;
+    toplu = l.sort((a, b) => `${a.u.ad} ${a.u.soyad}`.localeCompare(`${b.u.ad} ${b.u.soyad}`, 'tr')); topluCiz(hata);
+  }
+  const gunler = w => [...new Set(w.flatMap(x => [1, 2, 3, 4, 5, 6, 0].map(i => x.days[i]).filter(g => g.type !== 'rest').map(g => g.title)))].join(', ');
+  function topluCiz(hata) {
+    $('#sheet').innerHTML = `<div class="grab"></div><h2>Programları topluca kaldır</h2>${toplu.length ? `<p class="muted small" style="margin-top:0">İşaretli üyelerin programı kaldırılır, kendileri hazır programlardan seçer. <b>Programı kalacak üyelerin işaretini kaldır.</b> Senin programına, devam, yemek ve kilo kayıtlarına dokunulmaz.</p>
+      ${hata ? `<p class="note">${hata} üyenin programı okunamadı, listede yok.</p>` : ''}
+      <div>${toplu.map((x, i) => `<label class="tsatir"><input type="checkbox" data-toplu="${i}" ${x.sil ? 'checked' : ''}><span class="grow"><b>${esc(x.u.ad)} ${esc(x.u.soyad)}</b><small>${x.hazir ? `Hazır program: ${esc(x.hazir)}` : `Özel program: ${esc(gunler(x.d.weeks))}`}</small></span><em></em></label>`).join('')}</div>
+      <div class="pickfoot"><button class="btn block danger" data-act="utoplusil"></button><button class="btn block ghost" style="margin-top:4px" data-act="close">Vazgeç</button></div>`
+      : `<p class="muted">${hata ? 'Üyelerin programları okunamadı. İnternetini kontrol edip tekrar dene.' : 'Programı olan üye yok.'}</p><button class="btn block" data-act="close">Kapat</button>`}`;
+    const yaz = () => { $$('[data-toplu]').forEach(e => { const x = toplu[+e.dataset.toplu]; x.sil = e.checked; const s = e.closest('label').querySelector('em'); s.textContent = x.sil ? 'Kaldırılacak' : 'Kalacak'; s.className = x.sil ? 'sil' : ''; });
+      const n = toplu.filter(x => x.sil).length, b = $('[data-act=utoplusil]'); if (b) { b.disabled = !n; b.textContent = n ? `${n} üyenin programını kaldır` : 'Kimse seçilmedi'; } };
+    $$('[data-toplu]').forEach(e => e.addEventListener('change', yaz)); yaz();
+  }
+  async function topluKaldir(t) {
+    const ad = x => `${x.u.ad} ${x.u.soyad}`, sil = toplu.filter(x => x.sil), kalan = toplu.filter(x => !x.sil);
+    if (!sil.length || !confirm(`${sil.length} üyenin programı kaldırılacak:\n${sil.map(ad).join(', ')}\n\nProgramı kalacaklar:\n${kalan.length ? kalan.map(ad).join(', ') : 'kimse'}\n\nOnaylıyor musun?`)) return;
+    t.disabled = true; $$('[data-toplu]').forEach(e => { e.disabled = true; }); const olmayan = [];
+    for (const [i, x] of sil.entries()) {
+      if (t.isConnected) t.textContent = `Kaldırılıyor… ${i + 1} / ${sil.length}`;
+      const yeni = { ...x.d }, ben = S; S = yeni; try { HAZIR.gec([bosHafta()]); } finally { S = ben; }
+      const r = await cagir('fp_uye_program', { p_oturum: oturum.anahtar, p_id: x.u.id, p_haftalar: yeni.weeks, p_baslangic: yeni.rotStart, p_eski: x.ham, p_gecmis: yeni.gecmis || null });
+      if (r.hata && yoneticiHatasi(r.hata)) return;
+      if (!r.tamam) olmayan.push(ad(x));
+    }
+    if (!t.isConnected) { toast(olmayan.length ? `${olmayan.length} üyenin programı kaldırılamadı` : `${sil.length} üyenin programı kaldırıldı`); return; }
+    $('#sheet').innerHTML = `<div class="grab"></div><h2>${sil.length - olmayan.length} üyenin programı kaldırıldı</h2><p class="muted">Uygulamayı açtıklarında “Kendine bir program seç” ekranını görecekler.${olmayan.length ? '' : ' Birini geri almak istersen üyenin sayfasında Program, “Hazır program seç”, “Önceki programa dön” yolunu izle.'}</p>
+      ${olmayan.length ? `<p class="note">Kaldırılamayanlar: ${esc(olmayan.join(', '))}. Üye az önce programını değiştirmiş ya da bağlantı kopmuş olabilir. Yeniden dene.</p><button class="btn block primary" data-act="utoplu">Yeniden dene</button>` : ''}<button class="btn block" style="margin-top:8px" data-act="close">Kapat</button>`;
+  }
   const kendiHaftasi = () => bak.hafta ?? uyeyle(() => weekIdx(new Date()));
   function gunDuzenle(i) {
     const w = kendiHaftasi();
@@ -463,7 +504,7 @@ const UYE = (() => {
     return donemSecimi(d) + (g.length ? `<div class="grid2" style="margin-bottom:10px">${kutu('#2456f5', fmt(ort(intakeFor)), 'kcal', `Günlük ortalama, hedef ${fmt(targetKcal())}`)}${kutu('var(--ok)', g.length, 'gün', 'Yemek kaydı girilen')}</div>
       <div class="grid2" style="margin-bottom:16px">${macroBox('Protein (ort.)', ort(proteinFor), proteinTarget(), '#a3216f')}${macroBox('Karbonhidrat (ort.)', ort(carbFor), carbTarget(), '#b45309')}</div>
       <h3>Alınan ve yakılan kalori</h3>${chartKcal(d.gunler)}
-      <div class="legend" style="margin-bottom:18px"><span><i style="background:#2456f5"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan (bazal dahil)</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div>
+      <div class="legend" style="margin-bottom:18px"><span><i style="background:#2456f5"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan (bütün gün)</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div>
       <h3>Günler</h3>${g.reverse().map(x => `<button class="ugun" data-act="ugun" data-k="${x.k}"><span class="grow"><b>${DAY_NAMES[x.d.getDay()]}, ${fmtDate(x.d)}</b><small>${S.log[x.k].food.length} kayıt, ${fmt(proteinFor(x.k))} g protein</small></span><strong>${fmt(x.intake)} kcal</strong></button>`).join('')}` : bos);
   }
   function detayGun(k) {
@@ -472,7 +513,7 @@ const UYE = (() => {
       return `<div class="grab"></div><p class="muted small" style="margin:0">${esc(bak.u.ad)} ${esc(bak.u.soyad)}</p><h2 style="margin:0 0 2px">${DAY_NAMES[d.getDay()]}, ${fmtDate(d)}</h2><div style="color:${colorFor(d)};font-weight:700;margin-bottom:14px">${esc(p.title)}</div>
         <div class="ubilgi" style="margin-bottom:16px"><span>Antrenman</span><b>${gitti ? 'Gitti' : l.status === 'missed' ? 'Gitmedi' : k > todayKey() ? 'Henüz gelmedi' : p.type === 'rest' ? 'Dinlenme günü' : 'İşaretlenmemiş'}</b>
           ${gitti ? `<span>Süre</span><b>${fmt(minutesFor(k))} dakika${l.minutes || l.cardioMin ? '' : ' (plana göre)'}</b><span>Antrenmanda yakılan</span><b>${fmt(antrenmanKcal(k))} kcal${l.burned == null ? ' (tahmini)' : ''}</b>` : ''}
-          ${l.adim ? `<span>Adım</span><b>${fmt(l.adim)}</b>` : ''}${k <= todayKey() ? `<span>Toplam yakılan</span><b>${fmt(EGZ.toplam(k))} kcal (bazal dahil)</b>` : ''}
+          ${l.adim ? `<span>Adım</span><b>${fmt(l.adim)}</b>` : ''}${k <= todayKey() ? `<span>Toplam yakılan</span><b>${fmt(EGZ.toplam(k))} kcal</b>` : ''}
           <span>Alınan</span><b>${y.length ? `${fmt(intakeFor(k))} kcal` : 'Kayıt yok'}</b></div>
         ${EGZ.ozet(k, true)}
         ${y.length ? `<h3>Yedikleri</h3>${y.map(f => `<div class="li"><div class="grow" style="font-weight:600;overflow-wrap:anywhere">${esc(f.n)}<div class="muted small" style="font-weight:400">${BESIN.ogunAdi(f.o) ? `${BESIN.ogunAdi(f.o)}, ` : ""}${fmt1(f.p)} g protein, ${fmt1(f.c)} g karbonhidrat</div></div><b>${fmt(f.kcal)} kcal</b></div>`).join('')}` : ''}
@@ -508,16 +549,20 @@ const UYE = (() => {
     });
   }
   // ---------- bildirim gönderme ----------
-  async function bildirimSayfasi(id) {
+  let taslak = {}, bgecmis = [], bgrup = 0; // yazılmakta olan bildirim, son gönderilenler, açık hazır mesaj grubu
+  function bildirimSayfasi(id) {
+    taslak.kime = id || '';
     const acikOlan = (liste || []).filter(u => u.bildirim && girebilir(u));
     openSheet(`<div class="grab"></div><h2>Bildirim gönder</h2>
       <p class="muted small">${acikOlan.length ? `Bildirimi açık ${acikOlan.length} kişi var. Mesaj, uygulama kapalıyken de telefonuna düşer.` : 'Henüz kimse bildirimleri açmamış. Üyeler uygulamada “Bildirimleri aç” düğmesine dokununca buradan yazabilirsin.'}</p>
       <form id="bform"><label class="f" for="bKime">Kime<select id="bKime"><option value="">Herkese (${acikOlan.length} kişi)</option>${acikOlan.map(u => `<option value="${u.id}" ${u.id === id ? 'selected' : ''}>${esc(u.ad)} ${esc(u.soyad)}</option>`).join('')}</select></label>
+      <button type="button" class="btn block" style="margin-bottom:14px" data-act="ubhazir">Hazır mesaj seç</button>
       ${alan('bBaslik', 'Başlık', 'required maxlength="60" autocomplete="off" placeholder="Örneğin: Salon duyurusu"')}
       <label class="f" for="bMetin">Mesaj<textarea id="bMetin" rows="4" required maxlength="400" placeholder="Örneğin: Yarın salon 10.00’da açılacak."></textarea></label>
       <p class="ghata" id="bhata" role="alert"></p>
       <div class="grid2"><button type="button" class="btn" data-act="close">Vazgeç</button><button class="btn primary" type="submit" ${acikOlan.length ? '' : 'disabled'}>Gönder</button></div></form>
       <div id="bgecmis" style="margin-top:20px"></div>`);
+    $('#bBaslik').value = taslak.baslik || ''; $('#bMetin').value = taslak.metin || '';
     $('#bform').addEventListener('submit', async e => {
       e.preventDefault(); const d = $('#bform [type=submit]'), kime = $('#bKime').value;
       if (!kime && !confirm(`Bu bildirim ${acikOlan.length} kişiye gidecek ve geri alınamaz. Gönderilsin mi?`)) return;
@@ -528,15 +573,26 @@ const UYE = (() => {
         d.disabled = false; d.textContent = 'Gönder';
         $('#bhata').textContent = r.hata === 'ag' ? 'Yanıt alınamadı. Yeniden göndermeden önce aşağıdaki listeden gidip gitmediğine bak.' : mesaj(r.hata); bildirimGecmisi(); return;
       }
-      closeSheet(); toast(!r.ulasan ? 'Bildirim iletilemedi' : r.ulasan === r.telefon ? `${r.ulasan} telefona iletildi` : `${r.telefon} telefondan ${r.ulasan} tanesine iletildi`); listeGetir();
+      taslak = {}; closeSheet(); toast(!r.ulasan ? 'Bildirim iletilemedi' : r.ulasan === r.telefon ? `${r.ulasan} telefona iletildi` : `${r.telefon} telefondan ${r.ulasan} tanesine iletildi`); listeGetir();
     });
     bildirimGecmisi();
   }
   async function bildirimGecmisi() {
     const r = await cagir('fp_bildirimler', { p_oturum: oturum.anahtar }), y = $('#bgecmis');
+    if (!r.hata) bgecmis = r.bildirimler;
     if (!y || r.hata || !r.bildirimler.length) return;
     const saat = z => { const d = new Date(z); return `${fmtDate(d)} ${pad(d.getHours())}.${pad(d.getMinutes())}`; };
     y.innerHTML = `<h3>Son gönderilenler</h3>${r.bildirimler.map(b => `<div class="bgecmis"><b>${esc(b.baslik)}</b><p>${esc(b.metin)}</p><small>${saat(b.zaman)}, ${b.kime ? esc(b.kime) : 'herkese'}, ${b.ulasan == null ? 'sonuç bilinmiyor' : `${b.telefon} telefondan ${b.ulasan} tanesine iletildi`}</small></div>`).join('')}`;
+  }
+  // hazır mesajlar: dokununca gönderme ekranına yazılır, orada değiştirilebilir
+  function hazirMesajlar(ilk) {
+    if (ilk) taslak = { kime: $('#bKime').value, baslik: $('#bBaslik').value, metin: $('#bMetin').value };
+    const [, renk, l] = HAZIR_BILDIRIM[bgrup], once = b => { const g = bgecmis.find(x => x.baslik === b); return g ? `<em>Son gönderim: ${fmtDate(new Date(g.zaman))}</em>` : ''; };
+    const html = `<div class="grab"></div><div class="row between" style="margin-bottom:4px"><h2 style="margin:0">Hazır mesajlar</h2><button class="btn sm" data-act="ubdon">Geri</button></div>
+      <p class="muted small" style="margin:0 0 12px">Birine dokun. Göndermeden önce istediğin gibi değiştirebilirsin.</p>
+      <div class="chips" style="margin-bottom:14px">${HAZIR_BILDIRIM.map(([ad, r], i) => `<button class="chip ${i === bgrup ? 'on' : ''}" style="--c:${r}" aria-pressed="${i === bgrup}" data-act="ubgrup" data-i="${i}">${ad}</button>`).join('')}</div>
+      ${l.map(([b, m], i) => `<button class="hmesaj" style="--c:${renk}" data-act="ubsec" data-i="${i}"><b>${b}</b><span>${m}</span>${once(b)}</button>`).join('')}`;
+    if (ilk) openSheet(html, () => bildirimSayfasi(taslak.kime)); else $('#sheet').innerHTML = html;
   }
   // ---------- WhatsApp'tan gönderme ----------
   let bilgi = '';
@@ -569,7 +625,13 @@ const UYE = (() => {
       case 'usifre': sifreSayfasi(); break;
       case 'upanel': closeSheet(); go('admin'); break;
       case 'uyeni': uyeSayfasi(); break;
-      case 'ubildirim': bildirimSayfasi(t.dataset.id); break;
+      case 'ubildirim': taslak = {}; bildirimSayfasi(t.dataset.id); break;
+      case 'utoplu': topluSayfasi(); break;
+      case 'utoplusil': topluKaldir(t); break;
+      case 'ubhazir': hazirMesajlar(true); break;
+      case 'ubgrup': bgrup = +t.dataset.i; hazirMesajlar(); break;
+      case 'ubsec': [taslak.baslik, taslak.metin] = HAZIR_BILDIRIM[bgrup][2][+t.dataset.i]; bildirimSayfasi(taslak.kime); break;
+      case 'ubdon': bildirimSayfasi(taslak.kime); break;
       case 'ukur': kur(); break;
       case 'ukurkopya': try { await navigator.clipboard.writeText(location.href); toast('Bağlantı kopyalandı. Safari’de aç.'); } catch (e) { t.outerHTML = `<label class="f" style="margin-top:14px">Bağlantıya basılı tutup kopyala<input readonly value="${esc(location.href)}"></label>`; } break;
       case 'ubsonra': localStorage.setItem(SONRA, '1'); render(); break;

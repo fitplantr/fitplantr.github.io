@@ -368,6 +368,9 @@ body.kilitli{background:none;padding-bottom:0}
 .toast{width:max-content}body:has(.sheet.open) .toast{bottom:calc(14px + var(--klavye,0px) + env(safe-area-inset-bottom))}
 
 /* yakılan kalori, egzersiz ve adım */
+.tsatir{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 0;border-bottom:1px solid var(--line)}.tsatir input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--bad)}.tsatir b{overflow-wrap:anywhere}.tsatir small{display:block;color:var(--muted);line-height:1.4}.tsatir em{flex:none;font-style:normal;font-size:12.5px;font-weight:700;color:var(--ok)}.tsatir em.sil{color:var(--bad)}
+.hmesaj{display:grid;gap:3px;width:100%;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:14px;background:#fff;color:var(--text);font:inherit;text-align:left}.hmesaj span{font-size:14px;color:var(--muted);line-height:1.45}.hmesaj em{font-style:normal;font-size:12.5px;font-weight:650;color:var(--ok)}.hmesaj:active{background:var(--bg)}
+.hdurum{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;margin:0 0 14px;border:0;border-radius:12px;background:var(--bg);color:var(--text);font:inherit;font-size:14px;text-align:left}.hdurum em{font-style:normal;font-weight:700;color:var(--brand)}
 .canli{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--ok)}.canli::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);animation:canli 2s ease-in-out infinite}@keyframes canli{50%{opacity:.25}}
 .yaksayi{font-size:17px;font-weight:700;color:var(--muted);margin:4px 0 2px}.yaksayi b{font-size:42px;font-weight:850;letter-spacing:-.04em;line-height:1.1;color:var(--text);font-variant-numeric:tabular-nums}
 .egliste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-bottom:12px}
