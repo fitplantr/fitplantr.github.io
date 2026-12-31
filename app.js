@@ -821,10 +821,31 @@ function buildICS(alarmMin) {
 
 // ---------- bildirimler ----------
 let SWREG = null;
-async function notify(title, body) {
+async function notify(title, body, ekran = '') {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = { body, icon: 'icon-192.png', badge: 'badge.png', tag: 'fitplan', vibrate: [200, 100, 200] };
+  const opts = { body, icon: 'icon-192.png', badge: 'badge.png', tag: 'fitplan', vibrate: [200, 100, 200], data: { ekran } };
   try { if (SWREG) await SWREG.showNotification(title, opts); else new Notification(title, opts); } catch (e) { try { new Notification(title, opts); } catch (_) {} }
+}
+// Dokunulan bildirimin ekranını açar. Ekranı sw.js "fitplan-hedef" kutusuna yazar; adlar sunucu/bildirim.ts içindeki EKRAN ile aynıdır.
+function ekranaGit(ekran) {
+  if ($('#sheet').classList.contains('open')) closeSheet();
+  if (ekran === 'antrenman' && planFor(new Date()).type === 'rest' && !programsiz(S.weeks)) ekran = 'program'; // bugün dinlenme günüyse haftanın programı
+  if (ekran === 'kalori') { foodDay = todayKey(); go('food'); return; }
+  if (ekran === 'rapor') { trackMode = 'week'; repAnchor = new Date(); go('track'); return; }
+  if (ekran === 'program') { progWeek = null; go('program'); return; }
+  go('today');
+  if (ekran !== 'antrenman') return;
+  // günün programı ve altındaki hareketler; sekme değişince tarayıcı eski kaydırma yerine dönebildiği için kısa süre sonra yeniden bakılır
+  const kaydir = () => { const h = TAB === 'today' && !$('#sheet').classList.contains('open') && $('#view .hero'); if (h) window.scrollTo(0, h.getBoundingClientRect().top + scrollY - $('.top').offsetHeight - 10); };
+  kaydir(); for (const t of [120, 400]) setTimeout(() => { if (scrollY < 5) kaydir(); }, t);
+}
+async function hedefOku() {
+  if (!UYE.acikMi() || !('caches' in window)) return; // giriş yapılmadıysa girişten sonra okunur
+  try {
+    const c = await caches.open('fitplan-hedef'), r = await c.match('hedef'); if (!r) return;
+    const h = await r.json(); if (!await c.delete('hedef')) return; // aynı anda iki kez okunursa biri açar
+    if (Date.now() - h.zaman < 6e5) ekranaGit(h.ekran);
+  } catch (e) { /* ekran açılamazsa uygulama olduğu gibi kalır */ }
 }
 let remindTO = null;
 function scheduleReminder() {
@@ -836,7 +857,7 @@ function scheduleReminder() {
   const fire = () => {
     if (S.log[todayKey()]?.status) return;
     S.settings.lastNotified = todayKey(); save();
-    notify(`Bugün: ${plan.title}`, plan.type === 'strength' ? plan.exercises.slice(0, 3).map(e => e.name).join(', ') + '…' : `${plan.minutes} dakika kardiyo seni bekliyor.`);
+    notify(`Bugün: ${plan.title}`, plan.type === 'strength' ? plan.exercises.slice(0, 3).map(e => e.name).join(', ') + '…' : `${plan.minutes} dakika kardiyo seni bekliyor.`, 'antrenman');
   };
   if (ms <= 0) fire(); else if (ms < 2 ** 31) remindTO = setTimeout(fire, ms);
 }
@@ -1002,10 +1023,11 @@ if (window.visualViewport) {
 }
 $('#btnSettings').addEventListener('click', () => go('settings'));
 $('#btnYonetici').addEventListener('click', () => go('admin'));
-document.addEventListener('visibilitychange', () => { if (!document.hidden && UYE.acikMi()) { scheduleReminder(); if (!$('#sheet').classList.contains('open') && TAB !== 'admin' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && UYE.acikMi()) { scheduleReminder(); if (!$('#sheet').classList.contains('open') && TAB !== 'admin' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) render(); hedefOku(); } });
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').then(r => { SWREG = r; }).catch(() => {});
-  navigator.serviceWorker.ready.then(r => { SWREG = r; });
+  navigator.serviceWorker.ready.then(r => { SWREG = r; if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) r.active?.postMessage({ uygulama: true }); });
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.hedef) hedefOku(); });
 }
 // açılış uyelik.js içinde: önce giriş denetlenir

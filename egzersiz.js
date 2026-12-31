@@ -1,7 +1,7 @@
 'use strict';
 /* Günlük hareket: egzersiz kaydı, adım, canlı yakılan kalori ve motive edici geri bildirim.
    Kayıt: S.log[gün].eg = [{ t: tür kimliği, n: görünen ad, dk, z: tempo (0 hafif, 1 orta, 2 yoğun), kcal, e: 1 (kalori elle yazıldıysa) }], S.log[gün].adim = sayı.
-   Bazal metabolizma ile hareketlilik durumuna göre günlük hareket birlikte 24 saate bölünür. Bunlar ayrıca sayıldığı için egzersizin kalorisi yalnız onun ÜSTÜNE eklenen kısımdır (app.js netKcal). Elle yazılmayan kalori her seferinde yeniden hesaplanır. */
+   Bazal metabolizma 24 saate bölünür; hareketlilik durumundan gelen günlük hareket yalnız 09.00 ile 19.00 arasında eklenir. Bunlar ayrıca sayıldığı için egzersizin kalorisi yalnız onun ÜSTÜNE eklenen kısımdır (app.js netKcal). Elle yazılmayan kalori her seferinde yeniden hesaplanır. */
 const EGZ = (() => {
   // [kimlik, ad, renk, [hafif, orta, yoğun] MET, arama sözleri, dakikadaki adım]; MET değerleri: Fiziksel Aktivite Derlemesi (2011)
   const TUR = [
@@ -56,7 +56,10 @@ const EGZ = (() => {
   const gecenDk = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
   const gecen = k => k > todayKey() ? 0 : k < todayKey() ? 1 : gecenDk() / 1440; // günün geçen kısmı
   const bazal = k => bmr() * gecen(k);
-  const gunluk = k => (tdee() - bmr()) * gecen(k); // spor dışındaki günlük hareket
+  // spor dışındaki günlük hareket gece uyurken değil gündüz yakılır: tamamı bu saatlerin arasına yayılır
+  const GUNDUZ = [9, 19];
+  const gunduz = k => Math.min(1, Math.max(0, (gecen(k) * 24 - GUNDUZ[0]) / (GUNDUZ[1] - GUNDUZ[0])));
+  const gunluk = k => (tdee() - bmr()) * gunduz(k);
   const toplam = k => bazal(k) + gunluk(k) + burnedFor(k);
   const acik = k => toplam(k) - intakeFor(k); // kalori açığı: yakılan − alınan (eksiyse fazla)
   const hareketDk = k => dakika(k) + (S.log[k]?.status === 'done' ? antrenmanDk(k) : 0);
@@ -94,7 +97,7 @@ const EGZ = (() => {
     const bugun = k === todayKey(), a = antrenmanKcal(k), e = kcal(k), ad = adimKcal(k), n = adim(k), ek = burnedFor(k);
     return `<details class="dokum" id="yakDokum" ${$('#yakDokum')?.open ? 'open' : ''}><summary>Yakılan nasıl hesaplandı?</summary>
         <div class="klist">${pay('Bazal metabolizma', `<span id="yakBazal">${fmt(bazal(k))}</span>`, '#7c2fe0')}${pay('Günlük hareket', `<span id="yakGunluk">+${fmt(gunluk(k))}</span>`, '#2456f5')}${a ? pay('Antrenman', '+' + fmt(a), '#d91a55') : ''}${pay('Egzersiz', e ? '+' + fmt(e) : '0', '#ff6b2c')}${pay(`Adım${n ? ` (${fmt(n)})` : ''}`, ad ? '+' + fmt(ad) : '0', '#08804f')}</div>
-        <p class="muted small" style="margin:12px 0">${bugun ? `Hiç adım atmasan da saatte yaklaşık ${fmt(tdee() / 24)} kcal yakıyorsun. Gün sonunda toplam <b id="yakSon">${fmt(tdee() + a + e + ad)}</b> kcal olur.` : 'Bütün günün toplamı.'}${ek ? ` Yeme hedefin, günlük ${fmt(targetKcal())} kcal ile hareketle yaktığın ${fmt(ek)} kcal toplamıdır.` : ''}${n && !ad ? ' Adımların, kaydettiğin egzersizin içinde sayıldı.' : ''}${!n && bugun ? ' Adımını yazarsan onun kalorisi de eklenir.' : ''}${S.log[k]?.status === 'done' && !S.log[k].burned && antrenmanDk(k) < minutesFor(k) ? ' Eklediğin egzersiz programdaki antrenmanla aynı olduğu için bir kez sayıldı.' : ''}</p>
+        <p class="muted small" style="margin:12px 0">${bugun ? `Dinlenirken bile saatte yaklaşık ${fmt(bmr() / 24)} kcal yakarsın. Hareketliliğin buna ${pad(GUNDUZ[0])}.00 ile ${GUNDUZ[1]}.00 arasında saatte ${fmt((tdee() - bmr()) / (GUNDUZ[1] - GUNDUZ[0]))} kcal ekler. Gün sonunda toplam <b id="yakSon">${fmt(tdee() + a + e + ad)}</b> kcal olur.` : 'Bütün günün toplamı.'}${ek ? ` Yeme hedefin, günlük ${fmt(targetKcal())} kcal ile hareketle yaktığın ${fmt(ek)} kcal toplamıdır.` : ''}${n && !ad ? ' Adımların, kaydettiğin egzersizin içinde sayıldı.' : ''}${!n && bugun ? ' Adımını yazarsan onun kalorisi de eklenir.' : ''}${S.log[k]?.status === 'done' && !S.log[k].burned && antrenmanDk(k) < minutesFor(k) ? ' Eklediğin egzersiz programdaki antrenmanla aynı olduğu için bir kez sayıldı.' : ''}</p>
         <button class="hdurum" data-act="gotab" data-tab="settings"><span>Hareketliliğin: <b>${hareketlilik()[1]}</b></span><em>Değiştir</em></button></details>`;
   }
   // kalori dengesi: yakılan − alınan = açık, yeme hedefi ve yakılanın dökümü

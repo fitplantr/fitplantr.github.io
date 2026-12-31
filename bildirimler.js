@@ -1,6 +1,8 @@
 'use strict';
 /* Yöneticinin üyelere kendisinin gönderebileceği hazır bildirimler. Üyenin durumuna göre kendiliğinden gidenler sunucudadır (fitplan-studio/sunucu/bildirim.ts, SOZ). Seçilince gönderme ekranına yazılır; göndermeden önce değiştirilebilir.
-   Başlık en çok 60, mesaj en çok 400 harf olabilir. Mesajlar herkese gidebildiği için cinsiyet ve kilo yorumu içermez. */
+   Başlık en çok 60, mesaj en çok 400 harf olabilir. Mesajlar herkese gidebildiği için cinsiyet ve kilo yorumu içermez.
+   Grubun sonundaki ad, bildirime dokununca açılacak ekrandır (app.js, ekranaGit); mesajın kendi üçüncü değeri varsa o geçerlidir. */
+const BILDIRIM_EKRANI = [['', 'Uygulama'], ['antrenman', 'Bugünkü antrenman'], ['program', 'Haftalık program'], ['kalori', 'Kalori ve öğünler'], ['rapor', 'Haftalık rapor']];
 const HAZIR_BILDIRIM = [
   ['Motivasyon', '#d91a55', [
     ['Bugün senin günün', 'Başlamak için kendini hazır hissetmeyi bekleme. İlk hareketi yap, gerisi kendiliğinden gelir.'],
@@ -11,7 +13,7 @@ const HAZIR_BILDIRIM = [
     ['Sonuç sabırla gelir', 'Değişim aynada hemen görünmez ama bedenin her antrenmanı hatırlar. Devam et.'],
     ['Güçlü bir gün olsun', 'Bugün kendin için bir şey yap. Yarım saat bile gününü değiştirir.'],
     ['Alışkanlık kazandırır', 'İstek her gün gelmez, alışkanlık gelir. Bugün de programına sadık kal.'],
-  ]],
+  ], 'antrenman'],
   ['Antrenmana çağrı', '#c2410c', [
     ['Antrenman zamanı', 'Çantanı hazırla, suyunu al. Bugünkü programın uygulamada seni bekliyor.'],
     ['Bugün programında ne var?', 'Uygulamayı aç, bugünkü hareketlerine göz at ve güne planlı başla.'],
@@ -20,15 +22,15 @@ const HAZIR_BILDIRIM = [
     ['Isınmayı unutma', 'Antrenmandan önce 5 ile 10 dakika ısın. Hareketlerin daha rahat ve güvenli olur.'],
     ['Bugün bir set fazlası', 'Kendini iyi hissediyorsan sevdiğin bir harekete bir set ekle. Formunu bozmadan, acele etmeden.'],
     ['Antrenmanını işaretle', 'Bugün çalıştıysan “Gittim” demeyi unutma. Serin büyüsün, emeğin görünsün.'],
-  ]],
+  ], 'antrenman'],
   ['Haftanın günleri', '#7c2fe0', [
     ['Yeni hafta, yeni başlangıç', 'Haftaya hareketle başla. Pazartesi yapılan antrenman bütün haftanın havasını belirler.'],
     ['Haftanın ortasındayız', 'Yarısını geride bıraktın. Kalan günler için programına bir göz at.'],
     ['Haftayı güçlü bitir', 'Hafta sonuna girmeden bir antrenman daha. Sonra gönül rahatlığıyla dinlen.'],
     ['Hafta sonu da hareket', 'Bugün salona gelemiyorsan açık havada yürü. 30 dakika yeter.'],
     ['Haftanı planla', 'Yeni haftada hangi günler çalışacağına şimdiden karar ver. Planlı olan daha kolay devam eder.'],
-    ['Haftalık raporuna baktın mı?', 'Bu hafta kaç gün çalıştığını ve ne kadar kalori yaktığını raporunda görebilirsin.'],
-  ]],
+    ['Haftalık raporuna baktın mı?', 'Bu hafta kaç gün çalıştığını ve ne kadar kalori yaktığını raporunda görebilirsin.', 'rapor'],
+  ], 'antrenman'],
   ['Özledik', '#2456f5', [
     ['Seni özledik', 'Bir süredir görüşemedik. Kaldığın yerden devam etmek için bugün güzel bir gün.'],
     ['Ara vermek bırakmak değildir', 'Herkes ara verir. Önemli olan geri dönmek. Hafif bir antrenmanla başla.'],
@@ -36,7 +38,7 @@ const HAZIR_BILDIRIM = [
     ['Yavaş yavaş dönelim', 'Uzun aradan sonra ağırlıkları biraz düşür. Bir iki haftada eski gücüne yaklaşırsın.'],
     ['Programın sana uymuyor mu?', 'Zor ya da sıkıcı geldiyse söyle, birlikte değiştirelim.'],
     ['Bir yerden başla', 'Kaçırdığın günleri düşünme. Bugünkü antrenman yeter.'],
-  ]],
+  ], 'antrenman'],
   ['Beslenme ve su', '#08804f', [
     ['Suyunu içtin mi?', 'Bir bardak su al, sonra devam et. Antrenman günlerinde biraz daha fazla iç.'],
     ['Protein zamanı', 'Bugünkü öğünlerinde yumurta, yoğurt, et ya da baklagil var mı? Kasların bunlarla toparlanır.'],
@@ -44,7 +46,7 @@ const HAZIR_BILDIRIM = [
     ['Aç kalma, dengeli beslen', 'Hedefin ne olursa olsun öğün atlamak çözüm değil. Yeterince ye, düzenli çalış.'],
     ['Tabağına renk kat', 'Bugün öğününe bir porsiyon sebze ekle. Hem doyurur hem iyi gelir.'],
     ['Kaçamak yaptıysan dert etme', 'Bir öğün her şeyi bozmaz. Sıradaki öğünde düzenine dön, yeter.'],
-  ]],
+  ], 'kalori'],
   ['Hareket ve dinlenme', '#0e7490', [
     ['Bugün kaç adım attın?', 'Kısa bir yürüyüşe çık, adımını uygulamaya yaz. Yaktığın kaloriyi gör.'],
     ['Biraz kalkıp hareket et', 'Uzun süredir oturuyorsan ayağa kalk, omuzlarını çevir, iki dakika yürü.'],
@@ -59,7 +61,7 @@ const HAZIR_BILDIRIM = [
     ['Duruşuna bak', 'Şu an nasıl oturuyorsun? Omuzlarını geriye al, boynunu uzat, karnını hafifçe topla.'],
     ['Yavaş yap, doğru yap', 'Pilateste hız değil kontrol önemlidir. Az tekrar, temiz hareket.'],
     ['Merkezin güçlensin', 'Karın ve sırt kasların günlük hayatta da seni taşır. Bugün onlara biraz vakit ayır.'],
-  ]],
+  ], 'antrenman'],
   ['Tebrik', '#b45309', [
     ['Harika gidiyorsun', 'Emeğini görüyoruz. Aynı düzenle devam et.'],
     ['Bu hafta çok iyiydin', 'Programına sadık kaldın. Şimdi iyi bir dinlenmeyi hak ettin.'],

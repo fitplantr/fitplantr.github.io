@@ -1,14 +1,15 @@
 // FitPlan servis çalışanı: çevrimdışı çalışma + bildirime tıklayınca uygulamayı açma
-const CACHE = 'fitplan-v42';
+const CACHE = 'fitplan-v43';
 const IMG_CACHE = 'fitplan-img-v1';
 const MEDYA = 'fitplan-medya'; // hareket videoları ve resimleri (cevrimdisi.js indirir)
+const HEDEF = 'fitplan-hedef'; // dokunulan bildirimin açacağı ekran; uygulama açılınca okur (app.js, hedefOku)
 const FILES = ['./', 'index.html', 'styles.css', 'library.js', 'yeni_liste.js', 'anim.js', 'app.js', 'programlar.js', 'yemekler.js', 'beslenme.js', 'egzersiz.js', 'basla.js', 'cevrimdisi.js', 'bildirimler.js', 'uyelik.js', 'manifest.webmanifest', 'giris.jpg', 'icon-192.png', 'icon-512.png', 'badge.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => ![CACHE, IMG_CACHE, MEDYA].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => ![CACHE, IMG_CACHE, MEDYA, HEDEF].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // tarayıcı videoyu parça parça ister; telefondaki dosyadan istenen parçayı keser
 async function parca(istek, r) {
@@ -47,12 +48,21 @@ self.addEventListener('fetch', e => {
 // yöneticinin gönderdiği bildirim (sunucu/bildirim.ts): uygulama kapalıyken de gösterilir
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (h) { /* boş bildirim */ }
-  e.waitUntil(self.registration.showNotification(d.baslik || 'FitPlan', { body: d.metin || 'Yeni bir duyuru var.', icon: 'icon-192.png', badge: 'badge.png', tag: `fp-${d.id || Date.now()}`, vibrate: [200, 100, 200], lang: 'tr' }));
+  e.waitUntil(self.registration.showNotification(d.baslik || 'FitPlan', { body: d.metin || 'Yeni bir duyuru var.', icon: 'icon-192.png', badge: 'badge.png', tag: `fp-${d.id || Date.now()}`, vibrate: [200, 100, 200], lang: 'tr', data: { ekran: d.ekran || '' } }));
+});
+// telefona kurulu uygulamanın penceresi kendini tanıtır; bildirime dokununca tarayıcı sekmesi değil o öne gelir
+self.addEventListener('message', e => {
+  if (e.data?.uygulama && e.source?.id) e.waitUntil(caches.open(HEDEF).then(c => c.put('uygulama', new Response(e.source.id))));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    for (const c of list) if ('focus' in c) return c.focus();
-    return self.clients.openWindow('./');
-  }));
+  e.waitUntil((async () => {
+    // ekran adresle değil buradan aktarılır: bazı telefonlar uygulamayı verilen adresle değil hep baştan açar
+    const kutu = await caches.open(HEDEF), ekran = e.notification.data?.ekran;
+    if (ekran) await kutu.put('hedef', new Response(JSON.stringify({ ekran, zaman: Date.now() }))); else await kutu.delete('hedef');
+    const l = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }), kurulu = await (await kutu.match('uygulama'))?.text();
+    const c = l.find(x => x.id === kurulu) || l.find(x => x.visibilityState === 'visible') || (kurulu ? null : l[0]);
+    if (c) try { await c.focus(); c.postMessage({ hedef: true }); return; } catch (h) { /* pencere öne gelmedi, yenisi açılır */ }
+    await self.clients.openWindow('./');
+  })());
 });

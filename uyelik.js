@@ -105,7 +105,7 @@ const UYE = (() => {
   function basligiAyarla() { $('#btnYonetici').hidden = !oturum?.uye.yonetici; }
   function basla() {
     S = hazirla(oku(veriAnahtari())); esit = oku(esitAnahtari()) || { surum: 0, kirli: true, temel: null };
-    acik = true; kilit(false); basligiAyarla(); yerelYaz(); go('today'); scheduleReminder(); gonder(); setTimeout(INDIR.basla, 3000); setTimeout(bildirimAc, 2000);
+    acik = true; kilit(false); basligiAyarla(); yerelYaz(); go('today'); hedefOku(); scheduleReminder(); gonder(); setTimeout(INDIR.basla, 3000); setTimeout(bildirimAc, 2000);
   }
   function acilis() {
     const kod = /^#kurulum=([\w-]+)$/.exec(location.hash), davet = /^#davet=(\w+)$/.exec(location.hash);
@@ -559,6 +559,7 @@ const UYE = (() => {
       <button type="button" class="btn block" style="margin-bottom:14px" data-act="ubhazir">Hazır mesaj seç</button>
       ${alan('bBaslik', 'Başlık', 'required maxlength="60" autocomplete="off" placeholder="Örneğin: Salon duyurusu"')}
       <label class="f" for="bMetin">Mesaj<textarea id="bMetin" rows="4" required maxlength="400" placeholder="Örneğin: Yarın salon 10.00’da açılacak."></textarea></label>
+      <label class="f" for="bEkran">Dokununca açılsın<select id="bEkran">${BILDIRIM_EKRANI.map(([k, ad]) => `<option value="${k}" ${k === (taslak.ekran || '') ? 'selected' : ''}>${ad}</option>`).join('')}</select></label>
       <p class="ghata" id="bhata" role="alert"></p>
       <div class="grid2"><button type="button" class="btn" data-act="close">Vazgeç</button><button class="btn primary" type="submit" ${acikOlan.length ? '' : 'disabled'}>Gönder</button></div></form>
       <div id="bgecmis" style="margin-top:20px"></div>`);
@@ -567,7 +568,7 @@ const UYE = (() => {
       e.preventDefault(); const d = $('#bform [type=submit]'), kime = $('#bKime').value;
       if (!kime && !confirm(`Bu bildirim ${acikOlan.length} kişiye gidecek ve geri alınamaz. Gönderilsin mi?`)) return;
       d.disabled = true; d.textContent = 'Gönderiliyor…'; $('#bhata').textContent = '';
-      const r = await iste('functions/v1/bildirim', { oturum: oturum.anahtar, uye: kime || null, baslik: $('#bBaslik').value, metin: $('#bMetin').value }, 60000);
+      const r = await iste('functions/v1/bildirim', { oturum: oturum.anahtar, uye: kime || null, baslik: $('#bBaslik').value, metin: $('#bMetin').value, ekran: $('#bEkran').value }, 60000);
       if (r.hata) {
         if (yoneticiHatasi(r.hata) || !$('#bhata')) return;
         d.disabled = false; d.textContent = 'Gönder';
@@ -628,7 +629,7 @@ const UYE = (() => {
   }
   // hazır mesajlar: dokununca gönderme ekranına yazılır, orada değiştirilebilir
   function hazirMesajlar(ilk) {
-    if (ilk) taslak = { kime: $('#bKime').value, baslik: $('#bBaslik').value, metin: $('#bMetin').value };
+    if (ilk) taslak = { kime: $('#bKime').value, baslik: $('#bBaslik').value, metin: $('#bMetin').value, ekran: $('#bEkran').value };
     const [, renk, l] = HAZIR_BILDIRIM[bgrup], once = b => { const g = bgecmis.find(x => x.baslik === b); return g ? `<em>Son gönderim: ${fmtDate(new Date(g.zaman))}</em>` : ''; };
     const html = `<div class="grab"></div><div class="row between" style="margin-bottom:4px"><h2 style="margin:0">Hazır mesajlar</h2><button class="btn sm" data-act="ubdon">Geri</button></div>
       <p class="muted small" style="margin:0 0 12px">Birine dokun. Göndermeden önce istediğin gibi değiştirebilirsin.</p>
@@ -670,13 +671,13 @@ const UYE = (() => {
       case 'ubildirim': taslak = {}; bildirimSayfasi(t.dataset.id); break;
       case 'uoto': otoSayfasi(); break;
       case 'uotoac': if (+oto.acik !== +t.dataset.v) otoAyar({ p_acik: t.dataset.v === '1' }); break;
-      case 'uotosec': { const o = oto.l.find(x => x.id === t.dataset.id); taslak = { baslik: o.baslik, metin: o.metin }; bildirimSayfasi(o.id); break; }
+      case 'uotosec': { const o = oto.l.find(x => x.id === t.dataset.id); taslak = { baslik: o.baslik, metin: o.metin, ekran: o.ekran }; bildirimSayfasi(o.id); break; }
       case 'uotosimdi': otoSimdi(t); break;
       case 'utoplu': topluSayfasi(); break;
       case 'utoplusil': topluKaldir(t); break;
       case 'ubhazir': hazirMesajlar(true); break;
       case 'ubgrup': bgrup = +t.dataset.i; hazirMesajlar(); break;
-      case 'ubsec': [taslak.baslik, taslak.metin] = HAZIR_BILDIRIM[bgrup][2][+t.dataset.i]; bildirimSayfasi(taslak.kime); break;
+      case 'ubsec': { const [b, m, e] = HAZIR_BILDIRIM[bgrup][2][+t.dataset.i]; Object.assign(taslak, { baslik: b, metin: m, ekran: e ?? HAZIR_BILDIRIM[bgrup][3] ?? '' }); } bildirimSayfasi(taslak.kime); break;
       case 'ubdon': bildirimSayfasi(taslak.kime); break;
       case 'ukur': kur(); break;
       case 'ukurkopya': try { await navigator.clipboard.writeText(location.href); toast('Bağlantı kopyalandı. Safari’de aç.'); } catch (e) { t.outerHTML = `<label class="f" style="margin-top:14px">Bağlantıya basılı tutup kopyala<input readonly value="${esc(location.href)}"></label>`; } break;
