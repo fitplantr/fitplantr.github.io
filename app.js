@@ -7,7 +7,7 @@ const DAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cu
 const DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-const MET = { strength: 3.5, pilates: 3.0, cardio: 5.5 }; // set araları dahil bütün antrenmanın ortalaması
+const MET = { strength: 3.5, pilates: 3.0, cardio: 5.5, rahat: 2.8 }; // set araları dahil bütün antrenmanın ortalaması
 const TYPE_COLOR = { cardio: '#0e7490', rest: '#6a6787' };
 const STRENGTH_COLORS = ['#d91a55', '#2456f5', '#08804f', '#c2410c', '#7c2fe0', '#0e7490', '#a3216f'];
 // her kas grubunun kendi rengi (kütüphane, etiketler, hareket sayfası)
@@ -110,6 +110,7 @@ const BEL = {
   pilYanTekme: 'Bacağını öne az götür, belin yuvarlanmasın. Bacağında çekme ya da karıncalanma olursa bırak.',
   deadBug: 'Bacağını yüksekte tut. Belin oynuyorsa kolunu sabit bırakıp yalnız bacağınla yap.',
 };
+const yakimTuru = p => pilatesMi(p) ? 'pilates' : p.type === 'cardio' && p.title === 'Rahat Yürüyüş' ? 'rahat' : p.type; // MET değerinin adı
 const gunAdi = p => pilatesMi(p) ? 'Pilates' : typeName(p.type);
 // ---------- set ve tekrar ----------
 // Hareketin kaydında `o` varsa sayıları üye ya da yönetici seçmiştir; yoksa hareketin türüne göre önerilen kullanılır.
@@ -122,14 +123,14 @@ function onerilen(ad) {
   return { s: dk ? 1 : pil ? 2 : 3, r: dk ? DAKIKALI[d.en] : d?.en === 'Pilates Hundred' ? 100 : rAd === 'sn' ? 30 : pil ? 10 : 8, sAd: pil ? 'tur' : 'set', rAd };
 }
 const setBilgi = e => ({ ...onerilen(e.name), ...(e.o ? { s: num(e.sets), r: num(e.reps) } : {}) });
-const setYaz = e => { const b = setBilgi(e); return `${b.s} ${b.sAd} × ${b.r} ${b.rAd}`; };
+const setYaz = (e, pil) => { const b = setBilgi(e); return `${b.s} ${pil ? 'tur' : b.sAd} × ${b.r} ${b.rAd}`; };
 function setKoy(e, s, r) { const b = onerilen(e.name); if (s === b.s && r === b.r) { delete e.o; e.sets = 3; e.reps = 8; } else { e.sets = s; e.reps = r; e.o = 1; } }
 const SETLER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], TEKRARLAR = [...Array(30)].map((_, i) => i + 1).concat(35, 40, 45, 50, 60, 75, 90, 100), DAKIKALAR = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90], SANIYELER = [10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120, 150, 180, 240, 300];
 const secenek = (l, v, ad) => (v && !l.includes(v) ? [...l, v].sort((a, b) => a - b) : l).map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${n} ${ad}</option>`).join('');
 // b: { s, r, sAd, rAd }; oz: kutulara eklenecek özellik (x yerine s ya da r gelir); bos: “Önerilen” seçeneği de olsun
 const setSecici = (b, oz, bos) => `<div class="setsec"><select ${oz('s')} aria-label="Set sayısı">${bos ? '<option value="">Set: önerilen</option>' : ''}${secenek(SETLER, b.s, b.sAd)}</select><span>×</span><select ${oz('r')} aria-label="${b.rAd === 'sn' ? 'Süre, saniye' : b.rAd === 'dk' ? 'Süre, dakika' : 'Tekrar sayısı'}">${bos ? `<option value="">${b.rAd === 'tekrar' ? 'Tekrar' : 'Süre'}: önerilen</option>` : ''}${secenek(b.rAd === 'sn' ? SANIYELER : b.rAd === 'dk' ? DAKIKALAR : TEKRARLAR, b.r, b.rAd)}</select></div>`;
 // günün özeti: hepsi aynıysa o sayı, değilse toplam set
-const setMetni = p => { const l = [...new Set(p.exercises.map(setYaz))]; return l.length === 1 ? l[0] : `toplam ${p.exercises.reduce((t, e) => t + setBilgi(e).s, 0)} ${pilatesMi(p) ? 'tur' : 'set'}`; };
+const setMetni = p => { const pil = pilatesMi(p), l = [...new Set(p.exercises.map(e => setYaz(e, pil)))]; return l.length === 1 ? l[0] : `toplam ${p.exercises.reduce((t, e) => t + setBilgi(e).s, 0)} ${pil ? 'tur' : 'set'}`; };
 const setNotu = l => { const g = l.filter(p => p.type === 'strength'), n = g.filter(pilatesMi).length; return [n < g.length ? 'Set ve tekrar sayısı her hareketin altında yazar. Ağırlık hareketlerinde son setinde zorlanana kadar devam et.' : '', n ? 'Pilates hareketlerini yavaş yap: hepsini sırayla bir kez yapınca bir tur olur, kısa bir moladan sonra yeniden başla.' : ''].filter(Boolean).join(' '); };
 const agirlikAdi = weeks => { const g = weeks.flatMap(w => Object.values(w.days)).filter(p => p.type === 'strength'), n = g.filter(pilatesMi).length; return !n ? 'Ağırlık' : n === g.length ? 'Pilates' : 'Ağırlık ve pilates'; };
 
@@ -179,7 +180,7 @@ function antrenmanKcal(k) {
   const l = S.log[k]; if (!l || l.status !== 'done') return 0;
   if (l.burned != null && l.burned !== '') return num(l.burned);
   const plan = planFor(fromKey(k));
-  return estimateBurn(plan.type === 'rest' ? 'cardio' : pilatesMi(plan) ? 'pilates' : plan.type, antrenmanDk(k));
+  return estimateBurn(plan.type === 'rest' ? 'cardio' : yakimTuru(plan), antrenmanDk(k));
 }
 // günlük yaşamın üstüne eklenenler: antrenman, egzersizler ve adımlar (bazal ve günlük hareket hariç)
 const burnedFor = k => antrenmanKcal(k) + EGZ.kcal(k) + EGZ.adimKcal(k);
@@ -220,11 +221,11 @@ function renderTrack(v) {
 // ---------- BUGÜN ----------
 let cardioTimer = null;
 
-function moveRow(name, i, color, e, yer = '') {
+function moveRow(name, i, color, e, yer = '', pil = false) {
   const d = ANIM.find(name);
   return `<button class="move" data-act="move" data-name="${esc(name)}" data-yer="${yer}" style="--day:${color}">
     <div class="thumb">${ANIM.thumb(d)}<span class="n">${i + 1}</span></div>
-    <div class="grow"><div class="mt">${esc(d ? d.name : name)}</div><div class="ms">${esc(d ? d.muscles : name)}</div>${e ? `<div class="mset">${setYaz(e)}</div>` : ''}</div>
+    <div class="grow"><div class="mt">${esc(d ? d.name : name)}</div><div class="ms">${esc(d ? d.muscles : name)}</div>${e ? `<div class="mset">${setYaz(e, pil)}</div>` : ''}</div>
     <span class="play">${I.play}</span></button>`;
 }
 
@@ -259,7 +260,7 @@ function renderToday(v) {
 
   if (plan.type === 'strength') {
     html += `<div class="sec-title"><h2>Bugünkü hareketler</h2><div class="muted small">Nasıl yapıldığını görmek, set ve tekrarı değiştirmek için harekete dokun</div></div>
-      <div class="moves">${plan.exercises.map((e, i) => moveRow(e.name, i, color, e, programi(d) === S ? `${weekIdx(d)},${d.getDay()},${i}` : '')).join('')}</div>`;
+      <div class="moves">${plan.exercises.map((e, i) => moveRow(e.name, i, color, e, programi(d) === S ? `${weekIdx(d)},${d.getDay()},${i}` : '', pilatesMi(plan))).join('')}</div>`;
   }
   if (plan.type === 'cardio') {
     const goal = plan.minutes || 45, el = cardioElapsed();
@@ -282,7 +283,7 @@ function renderToday(v) {
   if (plan.type !== 'rest') {
     html += `<section class="card"><h3>Antrenmanın kalorisi</h3>
       <label class="f" for="burned">Saatinin gösterdiği aktif kalori</label>
-      <div class="kalgir"><input id="burned" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${esc(l.burned ?? '')}" placeholder="Tahmini: ${fmt(estimateBurn(pilatesMi(plan) ? 'pilates' : plan.type, antrenmanDk(k)))} kcal" data-act="burned" data-onay="burnedok"><button class="btn primary" data-act="burnedok">Kaydet</button></div>
+      <div class="kalgir"><input id="burned" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${esc(l.burned ?? '')}" placeholder="Tahmini: ${fmt(estimateBurn(yakimTuru(plan), antrenmanDk(k)))} kcal" data-act="burned" data-onay="burnedok"><button class="btn primary" data-act="burnedok">Kaydet</button></div>
       <p class="muted small" style="margin:8px 0 14px">${status !== 'done' ? 'Kaydedince antrenmanın “Gittim” olarak da işaretlenir.' : l.burned ? `${fmt(num(l.burned))} kcal bugün yakılana eklendi. Tahmine dönmek için kutuyu boşaltıp kaydet.` : `Tahmini ${fmt(antrenmanKcal(k))} kcal sayılıyor. Saatin farklı gösteriyorsa “aktif” kaloriyi yaz, “toplam” kaloriyi değil.`}</p>
       <button class="btn block" data-act="hr">${I.heart} Nabız cihazı bağla</button>
       <div id="hrBox"></div></section>`;
@@ -609,7 +610,7 @@ function haftaKartlari(w, islem, pr = S) {
   const today = new Date().getDay(), isCur = islem && w === weekIdx(new Date());
   return [1, 2, 3, 4, 5, 6, 0].map(i => {
       const p = planOf(w, i, pr), c = dayColor(i, w, pr);
-      const satir = (ad, metin, e, j) => { const ic = `<span class="thumb">${ANIM.thumb(ANIM.find(ad))}</span><span class="grow">${esc(metin)}${e ? `<small>${setYaz(e)}</small>` : ''}</span>`; return `<li>${duzenle ? `<button data-act="move" data-name="${esc(ad)}" data-yer="${e ? `${w},${i},${j}` : ''}">${ic}</button>` : `<div class="oku">${ic}</div>`}</li>`; };
+      const satir = (ad, metin, e, j) => { const ic = `<span class="thumb">${ANIM.thumb(ANIM.find(ad))}</span><span class="grow">${esc(metin)}${e ? `<small>${setYaz(e, pilatesMi(p))}</small>` : ''}</span>`; return `<li>${duzenle ? `<button data-act="move" data-name="${esc(ad)}" data-yer="${e ? `${w},${i},${j}` : ''}">${ic}</button>` : `<div class="oku">${ic}</div>`}</li>`; };
       return `<section class="card pcard" style="--c:${c};--day:${c}"><div class="phead"><div class="grow"><div class="pd">${DAY_NAMES[i]}${i === today && isCur ? ' (bugün)' : ''}</div><div class="pt">${esc(p.title)}</div></div>
           ${islem ? `<button class="btn sm" data-act="${islem}" data-i="${i}" aria-label="${DAY_NAMES[i]} gününü düzenle">Düzenle</button>` : ''}</div>
         ${p.type === 'strength' ? `<ul class="plist">${p.exercises.map((e, j) => { const d = ANIM.find(e.name); return satir(e.name, d ? d.name : e.name, e, j); }).join('')}</ul>`
@@ -686,7 +687,7 @@ function libFilters(prefix) {
   return `<input id="${prefix}Q" placeholder="Hareket ara…" value="${esc(libQuery)}" autocomplete="off" style="margin-bottom:10px">
     <div class="chips gchips">${['Tümü', ...ANIM.GROUPS].map(g => `<button class="chip ${g === libGroup || (g === 'Pilates' && libGroup === 'Bel') ? 'on' : ''}" style="--c:${gc(g)}" data-act="${prefix}grp" data-g="${g}">${g}</button>`).join('')}</div>
     ${libGroup === 'Pilates' || libGroup === 'Bel' ? `<div class="seg">${[['Pilates', 'Tüm pilates'], ['Bel', 'Bel fıtığı olanlar']].map(([g, ad]) => `<button class="${g === libGroup ? 'on' : ''}" aria-pressed="${g === libGroup}" data-act="${prefix}grp" data-g="${g}">${ad}</button>`).join('')}</div>` : ''}
-    ${libGroup === 'Bel' ? BEL_NOT : ''}`;
+    ${libGroup === 'Bel' ? BEL_NOT + (prefix === 'lib' ? '<button class="btn block" style="margin-bottom:14px" data-act="hbel">Hazır haftalık programı gör</button>' : '') : ''}`;
 }
 // yana kayan kas grubu şeridinde seçili olanı görünür tut
 function showGroup() { $$('.gchips').forEach(g => { const o = $('.on', g); if (o) g.scrollLeft = o.offsetLeft - (g.clientWidth - o.offsetWidth) / 2; }); }

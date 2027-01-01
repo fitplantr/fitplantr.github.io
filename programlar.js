@@ -5,6 +5,8 @@
 const HAZIR = (() => {
   const A = (title, minutes, ...h) => ({ title, type: 'strength', minutes, exercises: h.map(ex) });
   const K = (minutes, title = 'Kardiyo') => ({ title, type: 'cardio', minutes, exercises: [] });
+  // bel fıtığı olanlar için: her hareket 2 tur, 8 tekrar
+  const B = (title, ...h) => { const g = A(title, 20, ...h); g.exercises.forEach(e => { e.sets = 2; e.reps = 8; e.o = 1; }); return g; };
   const D = () => ({ title: 'Dinlenme', type: 'rest', minutes: 0, exercises: [] });
   // [kimlik, görünen ad, renk]
   const TURLER = [['hepsi', 'Tümü', '#d91a55'], ['yeni', 'Yeni başlayan', '#2456f5'], ['ver', 'Kilo verme', '#c2410c'], ['al', 'Kilo alma', '#7c2fe0'], ['form', 'Formda kalma', '#08804f'], ['ev', 'Evde', '#0e7490'], ['pilates', 'Pilates', '#6d2c63']];
@@ -87,6 +89,12 @@ const HAZIR = (() => {
       gunler: [A('Pilates: Temel Karın', 30, 'Pilates Cat Cow Stretch', 'Pilates Chest Lift', 'Pilates Toe Taps', 'Pilates Single Leg Circle', 'Pilates Single Leg Stretch', 'Pilates Spine Stretch Forward', 'Pilates Mermaid'), D(),
         A('Pilates: Kalça ve Sırt', 30, 'Pilates Cat Cow Stretch', 'Pilates Pelvic Curl', 'Pilates Clamshell', 'Pilates Side Leg Lift', 'Pilates Donkey Kick', 'Pilates Bird Dog', 'Pilates Swan'), D(),
         A('Pilates: Bütün Vücut', 30, 'Pilates Standing Roll Down', 'Pilates Hundred', 'Pilates Toe Taps', 'Pilates Clamshell', 'Pilates Bird Dog', 'Pilates Spine Twist', 'Pilates Mermaid'), D(), D()] },
+    // bel: yalnız app.js'deki BEL hareketleri; ayrıntısında bel uyarısı çıkar, yeni üyeye kendiliğinden önerilmez
+    { id: 'pil-bel', ad: 'Pilates: Bel Fıtığı Olanlar', bel: true, tur: ['pilates', 'yeni'], seviye: 'Başlangıç', aciklama: 'Üç kısa ders ve iki rahat yürüyüş. Belini düz tutan hareketlerle karnını, kalçanı ve sırtını güçlendirir.',
+      not: 'İlk iki hafta bir tur yeter. Ertesi gün ağrın artmıyorsa iki tura çık. Yürüyüşü düz yolda, rahat konuşabildiğin hızda yap.',
+      gunler: [B('Pilates: Bel Dostu A', 'Pilates Toe Taps', 'Pilates Clamshell', 'Glute Bridge', 'Pilates Side Leg Lift', 'Pilates Bird Dog'), K(20, 'Rahat Yürüyüş'),
+        B('Pilates: Bel Dostu B', 'Pilates Toe Taps', 'Glute Bridge', 'Pilates Clamshell', 'Pilates Fire Hydrant', 'Pilates Bird Dog'), D(),
+        B('Pilates: Bel Dostu C', 'Glute Bridge', 'Pilates Side Leg Lift', 'Pilates Side Kick', 'Pilates Donkey Kick', 'Dead Bug'), K(20, 'Rahat Yürüyüş'), D()] },
     { id: 'pil-durus', ad: 'Pilates: Duruş ve Esneklik', tur: ['pilates', 'yeni', 'form'], seviye: 'Başlangıç', aciklama: 'Haftada iki sakin ders ve iki yürüyüş. Bütün gün oturanlar için omurgayı açan hareketler.',
       not: 'Hiçbir hareket ağrı vermemeli. Gerildiğini hissettiğin yerde dur, zorlama.',
       gunler: [A('Pilates: Omurga', 25, 'Pilates Standing Roll Down', 'Pilates Cat Cow Stretch', 'Pilates Spine Stretch Forward', 'Pilates Spine Twist', 'Pilates Swan', 'Pilates Mermaid'), K(30, 'Tempolu Yürüyüş'), D(),
@@ -171,7 +179,7 @@ const HAZIR = (() => {
     openSheet(`<div class="grab"></div>${k ? `<p class="muted small" style="margin:0">${esc(k.kisi)}</p>` : ''}
       <div class="row between" style="margin-bottom:4px"><h2 style="margin:0">${esc(p.ad)}</h2><button class="btn sm" data-act="hliste">‹ Geri</button></div>
       <p class="muted small" style="margin:0 0 10px">${ozet(p)}</p><p style="margin:0 0 10px">${esc(p.aciklama)}</p>
-      <p class="note" style="margin:0 0 14px">${esc(p.not)}</p>
+      <p class="note" style="margin:0 0 14px">${esc(p.not)}</p>${p.bel ? BEL_NOT : ''}
       ${haftaKartlari(0, '', { weeks: haftasi(p) })}
       <p class="muted small">${setNotu(p.gunler)} Uyguladıktan sonra her günü değiştirebilirsin. Genel bir öneridir; sağlık sorunun, sakatlığın ya da hamileliğin varsa önce doktoruna danış.</p>
       ${farkli ? k ? '<p class="note" style="margin:0 0 12px">Üyenin kalori hedefi bununla değişmez. Üye hedefini Ayarlar’daki profilinden seçer.</p>'
@@ -190,6 +198,7 @@ const HAZIR = (() => {
     switch (a) {
       case 'hazir': ac(); return true;
       case 'htur': tur = t.dataset.v; liste(); return true;
+      case 'hbel': ac(); tur = 'pilates'; detay('pil-bel'); return true; // kütüphanedeki bel fıtığı bölümünden
       case 'hsec': detay(t.dataset.id); return true;
       case 'hliste': liste(); return true;
       case 'huygula': if (ilk) { const f = ilk; ilk = null; f(secili); return true; } else { const p = secili, kal = !k && $('#hKalori')?.checked; uygula(t, () => { gec(haftasi(p)); if (kal) S.profile = { ...S.profile, goal: p.hedef }; }, `“${p.ad}”`); return true; }

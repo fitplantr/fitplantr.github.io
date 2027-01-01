@@ -28,7 +28,7 @@ const BASLA = (() => {
       <h2>Spor geçmişin</h2>${secim('seviye', [['Başlangıç', 'Yeni başlıyorum'], ['Orta', 'Bir süredir yapıyorum'], ['İleri', 'Düzenli yapıyorum, en az bir yıl']])}
       <h2>Haftada kaç gün ayırabilirsin?</h2>${secim('gun', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], 'bes')}`,
     program: () => { const l = oneri(); return `<h1>Sana uygun programlar</h1><p>Birine dokun, günlerini incele, beğenirsen seç.</p><div class="hliste">${l.map((p, i) => HAZIR.kartCiz(p, i ? '' : 'Önerimiz', 'tprogram')).join('')}</div>
-      <button class="btn block" style="margin-top:14px" data-act="ttum">Bütün hazır programları gör</button><button class="btn block ghost" style="margin-top:4px" data-act="tkendim">Programımı kendim hazırlayacağım</button>`; },
+      ${d.yer === 'pilates' ? '<button class="btn block" style="margin-top:14px" data-act="tprogram" data-id="pil-bel">Bel fıtığım var</button>' : ''}<button class="btn block" style="margin-top:${d.yer === 'pilates' ? 8 : 14}px" data-act="ttum">Bütün hazır programları gör</button><button class="btn block ghost" style="margin-top:4px" data-act="tkendim">Programımı kendim hazırlayacağım</button>`; },
     son: () => { const n = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(new Date(), i)).find(x => planFor(x).type !== 'rest'), bos = programsiz(S.weeks);
       return `<div class="kutla"><span class="ksimge">${I.check}</span><h1>Hazırsın!</h1><p>${bos ? 'Bilgilerin kaydedildi. Program sekmesinden günlerini kendin doldurabilir ya da hazır bir program seçebilirsin.' : hazirProgram() ? 'Antrenörün programını senin için hazırlamış.' : 'Programın kuruldu. Her gününü sonradan değiştirebilirsin.'}</p></div>
       <div class="ubilgi" style="margin-bottom:18px"><span>Günlük kalori hedefin</span><b>${fmt(targetKcal())} kcal</b><span>Dinlenirken yaktığın</span><b>${fmt(bmr())} kcal</b>${n && !bos ? `<span>İlk antrenmanın</span><b>${keyOf(n) === todayKey() ? 'Bugün' : DAY_NAMES[n.getDay()]}, ${esc(planFor(n).title)}</b>` : ''}</div>
@@ -40,7 +40,7 @@ const BASLA = (() => {
     const uyar = p => d.yer === 'ev' ? p.tur.includes('ev') : d.yer === 'pilates' ? p.tur.includes('pilates') : !p.tur.includes('ev') && !p.tur.includes('pilates');
     const puan = p => { const sv = SV.map((x, i) => p.seviye.toLocaleLowerCase('tr').includes(x.toLocaleLowerCase('tr')) ? i : -1).filter(i => i >= 0), fark = Math.min(...sv.map(i => Math.abs(i - ben))), zor = Math.min(...sv) > ben;
       return (p.tur.includes(hedef) ? 4 : p.hedef && p.hedef !== d.goal ? -3 : 0) - fark * 2 - (zor ? 2 : 0) - Math.abs(p.gunler.filter(g => g.type !== 'rest').length - d.gun) * 1.2 + (!ben && p.tur.includes('yeni') ? 1.5 : 0); };
-    return HAZIR.LISTE.filter(uyar).map(p => [puan(p), p]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]);
+    return HAZIR.LISTE.filter(p => !p.bel && uyar(p)).map(p => [puan(p), p]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]);
   }
 
   // ---------- çizim ve geçişler ----------
