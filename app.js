@@ -96,7 +96,20 @@ function setCurrentWeek(w) { // bu haftayı w. hafta yapacak şekilde döngü ba
 }
 const typeName = t => t === 'strength' ? 'Ağırlık' : t === 'cardio' ? 'Kardiyo' : 'Dinlenme';
 // pilates günü kayıtta ağırlık günüyle aynı türdür; hareketlerinin hepsi pilatesse öyle adlandırılır
-const pilatesMi = p => p.type === 'strength' && p.exercises.length > 0 && p.exercises.every(e => ANIM.find(e.name)?.group === 'Pilates');
+const pilatesMi = p => { const l = p.type === 'strength' ? p.exercises.map(e => ANIM.find(e.name)) : []; return l.some(d => d?.group === 'Pilates') && l.every(d => d?.group === 'Pilates' || BEL[d?.id]); };
+// Bel fıtığı olanlar için pilates grubu: omurga baştan sona düz kalır; öne bükülme, dönme ve geriye fazla açılma yoktur. Sıra kolaydan zora.
+// Köprü ile Dead Bug başka gruptadır ama minderde yapılır. Yanındaki söz hareketin "Dikkat" kutusunda görünür.
+const BEL = {
+  pilParmak: 'Belinin doğal boşluğunu koru. Boşluk değişiyorsa ayağını daha az indir.',
+  pilIstiridye: 'Karnını hafifçe sık, belin geriye dönmesin.',
+  gluteBridge: 'Kalçanı tek parça kaldır, tepede belini çukurlaştırma.',
+  pilYanKaldir: 'Bacağını az kaldır, belin yana bükülmesin.',
+  pilKusKopek: 'Önce yalnız bacağını uzat. Sırtın kıpırdamıyorsa kolunu da ekle.',
+  pilYanAcis: 'Bacağını az aç, leğen kemiğin dönmesin.',
+  pilEsek: 'Uyluğunu sırt hizandan yukarı kaldırma, belin çukurlaşmasın.',
+  pilYanTekme: 'Bacağını öne az götür, belin yuvarlanmasın. Bacağında çekme ya da karıncalanma olursa bırak.',
+  deadBug: 'Bacağını yüksekte tut. Belin oynuyorsa kolunu sabit bırakıp yalnız bacağınla yap.',
+};
 const gunAdi = p => pilatesMi(p) ? 'Pilates' : typeName(p.type);
 // ---------- set ve tekrar ----------
 // Hareketin kaydında `o` varsa sayıları üye ya da yönetici seçmiştir; yoksa hareketin türüne göre önerilen kullanılır.
@@ -331,7 +344,7 @@ function openMove(name, byId, yer) {
     <div style="margin-bottom:10px">${d.muscles.split(',').map(m => `<span class="tag">${esc(m.trim())}</span>`).join('')}</div>
     <h3 style="margin-top:6px">Nasıl yapılır</h3>
     <ol class="steps">${d.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-    <div class="tips"><b>Dikkat</b><ul>${d.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+    <div class="tips"><b>Dikkat</b><ul>${d.tips.map(t => `<li>${esc(t)}</li>`).join('')}${BEL[d.id] ? `<li><strong>Bel fıtığın varsa:</strong> ${BEL[d.id]}</li>` : d.group === 'Pilates' ? '<li><strong>Bel fıtığın varsa:</strong> Bu hareketi fizyoterapistine danışmadan yapma. Beli koruyan hareketler Kütüphane, Pilates, “Bel fıtığı olanlar” bölümünde.</li>' : ''}</ul></div>
     ${d.id === 'cardio' ? '' : `<button class="btn block primary" style="margin-top:14px" data-act="addone" data-id="${d.id}">+ Programa ekle</button>`}
     <a class="btn block" style="margin-top:8px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı YouTube'da ara</a>
     <button class="btn block ghost" data-act="close" style="margin-top:4px">Kapat</button>`);
@@ -654,8 +667,8 @@ const ES = [[/\b(flys|flye|flyes)\b/g, 'fly'], [/\bmachine\b/g, 'makine'], [/\b(
 const aranan = t => ES.reduce((m, [a, b]) => m.replace(a, b), sadeles(t));
 function libItems(group, q) {
   const kelime = aranan(q).split(/[^a-z0-9]+/).filter(Boolean).map(k => k.length > 5 ? k.replace(/(lari|leri|lar|ler|de|da|si|i)$/, '') : k);
-  const uyar = m => kelime.every(k => m.includes(k)), ad = d => aranan(d.name + ' ' + (d.en || '') + ' ' + (d.ara || ''));
-  const l = ANIM.list().filter(d => (group === 'Tümü' || d.group === group) && uyar(ad(d) + ' ' + aranan(d.group + ' ' + d.muscles)));
+  const uyar = m => kelime.every(k => m.includes(k)), ad = d => aranan(d.name + ' ' + (d.en || '') + ' ' + (d.ara || '') + (BEL[d.id] ? ' bel fıtığı bel dostu' : ''));
+  const l = (group === 'Bel' ? Object.keys(BEL).map(id => ANIM.D[id]) : ANIM.list()).filter(d => (group === 'Tümü' || group === 'Bel' || d.group === group) && uyar(ad(d) + ' ' + aranan(d.group + ' ' + d.muscles)));
   return kelime.length ? [...l.filter(d => uyar(ad(d))), ...l.filter(d => !uyar(ad(d)))] : l; // adı uyanlar önce
 }
 function libGrid(items, act, sel = libSel) {
@@ -664,9 +677,16 @@ function libGrid(items, act, sel = libSel) {
       <div class="lt">${esc(d.name)}</div><div class="ls">${esc(d.group)}</div></button>${d.id === 'cardio' ? '' : `<button class="lsel" data-act="${act === 'libopen' ? 'libsel' : act}" data-id="${d.id}" aria-pressed="${sel.has(d.id)}" aria-label="${esc(d.name)} seç">${sel.has(d.id) ? '✓' : '+'}</button>`}</div>`).join('')}</div>`
     : '<p class="muted small" style="text-align:center;margin:24px 0">Bu aramada hareket bulunamadı.</p>';
 }
+const BEL_NOT = `<div class="tips" style="margin-bottom:14px"><b>Belin düz kalarak yapılan hareketler</b><ul>
+      <li>Başlamadan önce doktoruna ya da fizyoterapistine danış. Ağrının şiddetli olduğu günlerde yapma.</li>
+      <li>Ağrı artar ya da bacağına yayılırsa hareketi bırak.</li>
+      <li>Bu listede olmayan pilates hareketlerini ona sormadan yapma.</li>
+      <li>Bacağında güç kaybı, kasıklarında uyuşma olursa ya da idrarını veya dışkını tutamazsan hemen acile git.</li></ul></div>`;
 function libFilters(prefix) {
   return `<input id="${prefix}Q" placeholder="Hareket ara…" value="${esc(libQuery)}" autocomplete="off" style="margin-bottom:10px">
-    <div class="chips gchips">${['Tümü', ...ANIM.GROUPS].map(g => `<button class="chip ${g === libGroup ? 'on' : ''}" style="--c:${gc(g)}" data-act="${prefix}grp" data-g="${g}">${g}</button>`).join('')}</div>`;
+    <div class="chips gchips">${['Tümü', ...ANIM.GROUPS].map(g => `<button class="chip ${g === libGroup || (g === 'Pilates' && libGroup === 'Bel') ? 'on' : ''}" style="--c:${gc(g)}" data-act="${prefix}grp" data-g="${g}">${g}</button>`).join('')}</div>
+    ${libGroup === 'Pilates' || libGroup === 'Bel' ? `<div class="seg">${[['Pilates', 'Tüm pilates'], ['Bel', 'Bel fıtığı olanlar']].map(([g, ad]) => `<button class="${g === libGroup ? 'on' : ''}" aria-pressed="${g === libGroup}" data-act="${prefix}grp" data-g="${g}">${ad}</button>`).join('')}</div>` : ''}
+    ${libGroup === 'Bel' ? BEL_NOT : ''}`;
 }
 // yana kayan kas grubu şeridinde seçili olanı görünür tut
 function showGroup() { $$('.gchips').forEach(g => { const o = $('.on', g); if (o) g.scrollLeft = o.offsetLeft - (g.clientWidth - o.offsetWidth) / 2; }); }
@@ -708,7 +728,7 @@ function openAddTo(ids, onDone, ust) {
       let n = 0, var_ = 0;
       for (const i of days) {
         const p = JSON.parse(JSON.stringify(planOf(w, i)));
-        if (p.type !== 'strength') { p.type = 'strength'; p.exercises = []; p.title = [...new Set(list.map(id => ANIM.D[id].group))].slice(0, 3).join(' + '); }
+        if (p.type !== 'strength') { p.type = 'strength'; p.exercises = []; p.title = list.every(id => BEL[id]) && list.some(id => ANIM.D[id].group === 'Pilates') ? 'Pilates: Bel Dostu' : [...new Set(list.map(id => ANIM.D[id].group))].slice(0, 3).join(' + '); }
         for (const id of list) {
           const d = ANIM.D[id];
           if (p.exercises.some(e => { const f = ANIM.find(e.name); return f && f.id === id; })) { var_++; continue; }

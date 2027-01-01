@@ -1,5 +1,5 @@
 // FitPlan servis çalışanı: çevrimdışı çalışma + bildirime tıklayınca uygulamayı açma
-const CACHE = 'fitplan-v43';
+const CACHE = 'fitplan-v44';
 const IMG_CACHE = 'fitplan-img-v1';
 const MEDYA = 'fitplan-medya'; // hareket videoları ve resimleri (cevrimdisi.js indirir)
 const HEDEF = 'fitplan-hedef'; // dokunulan bildirimin açacağı ekran; uygulama açılınca okur (app.js, hedefOku)
